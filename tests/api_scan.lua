@@ -18,6 +18,8 @@ local EXTERNAL_METHODS = { AddWaypoint = true, RemoveWaypoint = true }
 local OPTIONAL_GLOBALS = { ShortestPathForever = true, TomTom = true }
 -- Methods the addon passes around as values rather than calling (frame.StartMoving).
 local METHODS_BY_REFERENCE = { "StartMoving", "StopMovingOrSizing" }
+-- Names the addon also defines on its own objects, but calls on client widgets too: never skip them.
+local ALWAYS_CHECK = { Show = true, IsShown = true }
 -- Client tables whose members the addon reads.
 local NAMESPACE_PATTERNS = {
     "C_[%a]+", "Settings", "ScrollUtil", "MenuUtil", "UiMapPoint", "ScrollBoxConstants",
@@ -76,7 +78,7 @@ function M.scan(tocPath)
     for name in text:gmatch("([%a_][%w_]*)%s*=%s*function") do own[name] = true end
 
     for name in text:gmatch(":([%a_][%w_]*)%s*%(") do
-        if not own[name] and not STRING_METHODS[name] and not EXTERNAL_METHODS[name] then
+        if (not own[name] or ALWAYS_CHECK[name]) and not STRING_METHODS[name] and not EXTERNAL_METHODS[name] then
             add(used.methods, name)
         end
     end

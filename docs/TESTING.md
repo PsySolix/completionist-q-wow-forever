@@ -65,7 +65,10 @@ Have at least 3 completed quests in the log, ideally in two zones, two of them a
 - [ ] `/cq version` prints the version; `/cq report` opens a box with the report selected. Ctrl+C then paste into a text editor: check it has no character name.
 - [ ] Change the window scale in settings: the window's top-left corner stays put.
 - [ ] Install QuestieDB (and Questie), then complete a quest whose turn-in marker is missing on the map: `/cq ready` shows `[questiedb]` for it, with the right NPC.
-- [ ] Any Lua error at all (BugSack or the red popup) is a bug: copy it.
+- [ ] Log in with a route running and QuestieDB + Questie installed: it resumes even though Questie takes a while to become ready (up to about a minute); a quest located only through QuestieDB joins the route once Questie is ready, without pressing anything.
+- [ ] Log in right after the client starts (slow quest log): quests whose names show as "Quest 1234" at first get their real name within a few seconds, in the window and in Shortest Path Forever's tracker.
+- [ ] Switch Journeys off in Shortest Path Forever, Start, then switch them on again within about ten seconds: the route is picked up without pressing Start (it is offered again a few times).
+- [ ] Any Lua error at all (BugSack or the red popup) is a bug: copy it. The traceback shows which event handler it came from.
 
 ## 7. Performance
 

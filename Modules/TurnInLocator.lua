@@ -55,6 +55,12 @@ local function validPoint(mapID, x, y)
         and type(y) == "number" and y >= 0 and y <= 1
 end
 
+-- A data answer is only worth taking if the game can place it: otherwise it would replace
+-- a usable start pin or waypoint and leave the quest with no location at all.
+local function projectable(mapID, x, y)
+    return validPoint(mapID, x, y) and ns.MapToWorld(mapID, x, y) ~= nil
+end
+
 -- Returns mapID, x, y, source from the client's quest POIs.
 local function fromPOI(questID)
     if not GetQuestUiMapID then return end
@@ -85,7 +91,7 @@ local function fromDB(questID)
     local row = data and data[questID]
     if not row then return end
     local mapID, x, y = row[2], row[3] / 100, row[4] / 100
-    if validPoint(mapID, x, y) then return mapID, x, y, "db", row[1] end
+    if projectable(mapID, x, y) then return mapID, x, y, "db", row[1] end
 end
 
 local function fromWaypoint(questID)
@@ -96,7 +102,7 @@ end
 
 local function fromQuestie(questID)
     local qMap, qx, qy, qFinisher = ns.QuestieSource:Locate(questID)
-    if qMap and validPoint(qMap, qx, qy) then return qMap, qx, qy, "questiedb", qFinisher end
+    if qMap and projectable(qMap, qx, qy) then return qMap, qx, qy, "questiedb", qFinisher end
 end
 
 local function resolve(questID)
@@ -171,3 +177,4 @@ local function invalidate()
 end
 ns:RegisterEvent("QUEST_POI_UPDATE", invalidate)
 ns:RegisterEvent("ZONE_CHANGED_NEW_AREA", invalidate)
+ns:On("QUESTIE_READY", invalidate)   -- QuestieDB can answer now (or has been waited on long enough)

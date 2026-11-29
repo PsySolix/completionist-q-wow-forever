@@ -8,8 +8,12 @@ function T.describe(name, fn)
     fn()
 end
 
+-- Optional hook run after each test body (tests/run.lua uses it to fail on unreported handler errors).
+T.afterEach = nil
+
 function T.it(name, fn)
     local ok, err = pcall(fn)
+    if ok and T.afterEach then ok, err = pcall(T.afterEach) end
     if ok then
         T.passed = T.passed + 1
     else

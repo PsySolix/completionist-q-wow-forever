@@ -26,7 +26,8 @@ function Report.Build()
 
     local version, build, _, toc = "?", "?", nil, "?"
     if GetBuildInfo then version, build, _, toc = GetBuildInfo() end
-    add("Completionist Q %s", ns.GetVersion())
+    local addonVersion = ns.GetVersion()
+    add("Completionist Q %s", addonVersion == "dev" and addonVersion or ("v" .. addonVersion))
     add("Client %s (build %s), interface %s, locale %s", tostring(version), tostring(build), tostring(toc),
         GetLocale and GetLocale() or "?")
 

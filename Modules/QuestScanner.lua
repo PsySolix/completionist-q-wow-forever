@@ -15,6 +15,7 @@ local Scanner = {
     byID = {},        -- questID -> entry
     signature = "",
     dirty = true,
+    unreported = false,   -- the ready set changed and nobody has been told yet (see Consume)
     turnedIn = {},    -- questID -> true between QUEST_TURNED_IN and the quest leaving the log
 }
 ns.QuestScanner = Scanner
@@ -85,6 +86,7 @@ function Scanner:Scan()
         return false
     end
     self.signature = sig
+    self.unreported = true
 
     -- Rebuild list from byID, dropping quests no longer ready.
     wipe(self.list)
@@ -136,9 +138,18 @@ function Scanner:IsWanted()
     return (ns.Navigator and ns.Navigator.active) or (ns.UI and ns.UI:IsShown())
 end
 
+--- True once per change of the ready set. A quick read (tooltip, report) may rescan
+-- before the coalesced refresh runs; the change still has to be announced exactly once.
+function Scanner:Consume()
+    local changed = self.unreported
+    self.unreported = false
+    return changed
+end
+
 local refresh = ns.Coalesce(0.3, function()
-    if not Scanner.dirty or not Scanner:IsWanted() then return end
-    if Scanner:Scan() then ns:Fire("READY_CHANGED") end
+    if not Scanner:IsWanted() then return end
+    if Scanner.dirty then Scanner:Scan() end
+    if Scanner:Consume() then ns:Fire("READY_CHANGED") end
 end)
 
 local function markDirty()
@@ -148,10 +159,8 @@ local function markDirty()
 end
 
 ns:RegisterEvent("QUEST_LOG_UPDATE", markDirty)
-ns:RegisterEvent("QUEST_ACCEPTED", function(_, a, b)
-    -- A repeatable quest accepted again is a new instance. Payload is (questID), or
-    -- (questLogIndex, questID) on older clients.
-    local questID = b or a
+ns:RegisterEvent("QUEST_ACCEPTED", function(_, questID)
+    -- A repeatable quest accepted again is a new instance. The payload is just the quest id.
     if questID then Scanner.turnedIn[questID] = nil end
     markDirty()
 end)
@@ -166,5 +175,6 @@ end)
 
 --- Forces a refresh now (window opened, route started).
 function Scanner:Refresh()
-    if self:Scan() then ns:Fire("READY_CHANGED") end
+    self:Scan()
+    if self:Consume() then ns:Fire("READY_CHANGED") end
 end

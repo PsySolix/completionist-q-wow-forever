@@ -56,7 +56,10 @@ local function create()
     frame.Scroll = scroll
     -- The template sizes the box from the scroll frame's width at load, before it has one.
     frame:SetScript("OnShow", function()
-        box:SetWidth(scroll:GetWidth() - 18)
+        -- Anchored frames may not report a width yet on their very first show; fall back to the known layout.
+        local width = scroll:GetWidth()
+        if not width or width < 50 then width = WIDTH - 9 - 6 - 10 - 26 end
+        box:SetWidth(width - 18)
         box:SetText(frame.text or "")
         box:SetCursorPosition(0)
         box:SetFocus()

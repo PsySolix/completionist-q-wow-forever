@@ -167,6 +167,17 @@ T.describe("RoutePlanner.GroupStops", function()
         T.eq(stops[1].finisherID, 7)
     end)
 
+    T.it("a shared NPC id does not merge quests located far apart or on another continent", function()
+        local stops = RP.GroupStops({
+            { questID = 1, finisherID = 7, continent = 1, x = 0, y = 0 },
+            { questID = 2, finisherID = 7, continent = 2, x = 0, y = 0 },       -- same NPC, other continent
+            { questID = 3, finisherID = 7, continent = 1, x = 5000, y = 0 },    -- same NPC, a different spawn
+            { questID = 4, finisherID = 7, continent = 1, x = 20, y = 0 },      -- same NPC, wandered a little
+        })
+        T.eq(#stops, 3)
+        T.eq(#stops[1].entries, 2)
+    end)
+
     T.it("merges quests within the radius on the same continent only", function()
         local stops = RP.GroupStops({
             { questID = 1, continent = 1, x = 0, y = 0 },

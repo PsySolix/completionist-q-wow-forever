@@ -15,7 +15,8 @@
 local _, ns = ...
 
 local CONTRACT = 2             -- QuestieDB accepts a range, so newer additive releases keep working
-local MAX_CANDIDATES = 24      -- spawn points considered per quest
+local MAX_CANDIDATES = 200     -- spawn points considered per quest (generous: pairs() order must not drop the nearest)
+local READY_WAIT = 60          -- seconds to wait for Questie's corrections before reading the database as it stands
 local SPAWN_FIELDS = { "spawns", "friendlyToFaction" }
 
 local QuestieSource = {}
@@ -24,6 +25,7 @@ ns.QuestieSource = QuestieSource
 -- "idle" until first asked; then "ready", "waiting" (Questie still applying its
 -- corrections), "missing" (not installed) or "failed" (not the API we expect).
 local fit, state = nil, "idle"
+local waitStarted, gaveUpWaiting = false, false
 
 -- One of QuestieDB's zone tables, which it keeps as Lua source; nil when it does not read as a table.
 local function loadTable(source)
@@ -45,10 +47,33 @@ end
 
 -- Questie applies corrections to the database when it finishes starting. Without
 -- Questie there is nothing to wait for.
-local function questieReady()
+local function questieAPI()
     local questie = rawget(_G, "Questie")
     local api = type(questie) == "table" and questie.API
-    return type(api) ~= "table" or api.isReady == true
+    return type(api) == "table" and api or nil
+end
+
+local function questieReady()
+    local api = questieAPI()
+    return api == nil or api.isReady == true or gaveUpWaiting
+end
+
+-- Questie says when it is done (its callback), and if it never does we read the database
+-- as it stands after READY_WAIT seconds. Either way the rest of the addon is told, so
+-- quests that had no location can be located again.
+local function watchQuestie()
+    if waitStarted then return end
+    waitStarted = true
+    local api = questieAPI()
+    if api and type(api.RegisterOnReady) == "function" then
+        pcall(api.RegisterOnReady, function() ns:Fire("QUESTIE_READY") end)
+    end
+    C_Timer.After(READY_WAIT, function()
+        if not questieReady() then
+            gaveUpWaiting = true
+            ns:Fire("QUESTIE_READY")
+        end
+    end)
 end
 
 local function buildFit()
@@ -100,6 +125,7 @@ local function getFit()
     if fit and questieReady() then return fit end
     if not questieReady() then
         state = "waiting"
+        watchQuestie()
         return nil
     end
     local built, failure = buildFit()
@@ -141,8 +167,16 @@ local function collect(f, out, entity, id, finisherID, faction)
         if map and type(points) == "table" then
             for _, spot in ipairs(points) do
                 if type(spot) == "table" and validPercent(spot[1]) and validPercent(spot[2]) then
-                    out[#out + 1] = { map = map, x = spot[1] / 100, y = spot[2] / 100, finisher = finisherID }
-                    if #out >= MAX_CANDIDATES then return end
+                    local x, y = spot[1] / 100, spot[2] / 100
+                    -- Some area ids exist only for instance routing and have no map the game can place.
+                    local continent, wx, wy = ns.MapToWorld(map, x, y)
+                    if continent then
+                        out[#out + 1] = {
+                            map = map, x = x, y = y, finisher = finisherID,
+                            continent = continent, wx = wx, wy = wy,
+                        }
+                        if #out >= MAX_CANDIDATES then return end
+                    end
                 end
             end
         end
@@ -170,14 +204,11 @@ local function locate(f, questID)
     local best, bestDistance = candidates[1], math.huge
     if player then
         for _, c in ipairs(candidates) do
-            local continent, wx, wy = ns.MapToWorld(c.map, c.x, c.y)
             local d
-            if not continent then
-                d = math.huge
-            elseif continent ~= player.continent then
+            if c.continent ~= player.continent then
                 d = 1e9   -- another continent: only chosen when nothing is closer
             else
-                local dx, dy = wx - player.x, wy - player.y
+                local dx, dy = c.wx - player.x, c.wy - player.y
                 d = dx * dx + dy * dy
             end
             if d < bestDistance then best, bestDistance = c, d end
@@ -193,7 +224,8 @@ function QuestieSource:Locate(questID)
     if not f then return end
     local ok, mapID, x, y, finisher = pcall(locate, f, questID)
     if not ok then
-        -- Never let a surprise in someone else's data break the route.
+        -- Never let a surprise in someone else's data break the route; report it once, then stop asking.
+        state = "failed"
         geterrorhandler()(mapID)
         return
     end

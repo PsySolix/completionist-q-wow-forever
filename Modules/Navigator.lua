@@ -15,6 +15,11 @@ local InCombatLockdown, GetTime, sqrt = InCombatLockdown, GetTime, math.sqrt
 local MERGE_RADIUS = 8      -- yards: quests closer than this share a stop
 local RESUME_DELAY = 3      -- seconds after login before the first resume attempt
 local RESUME_TIMEOUT = 15   -- ...and how long to keep trying while quest data loads
+local RESUME_QUESTIE_WAIT = 60  -- ...extended once while QuestieDB is still waiting for Questie
+local REFUSED_RETRIES = 5   -- a refused route is offered again this many times...
+local REFUSED_DELAY = 2     -- ...this many seconds apart (the provider may just not be ready)
+local LOCATION_RETRIES = 6  -- stops with weak or missing locations are looked up again this many times...
+local LOCATION_DELAY = 10.5 -- ...this far apart (the locator re-checks weak answers every 10 s)
 
 local Nav = {
     active = false,
@@ -30,6 +35,8 @@ ns.Navigator = Nav
 
 -- Set while a route saved at logout is being resumed (see the end of this file).
 local resumeUntil
+local refusedRetries, locationRetries, locationRetryPending = 0, 0, false
+local lastLocationRefresh   -- GetTime() of the last re-lookup, to throttle event-driven ones
 
 --- Straight-line yards between two points, or nil across continents.
 local function distance(a, b)
@@ -132,6 +139,7 @@ function Nav:Plan(pinQuestID, keepOrder)
     end
 
     local list = Scanner:Get()
+    Scanner:Consume()   -- this plan already reflects any change a quick read found
     local entries, unlocated = {}, {}
 
     Locator:BeginBatch()
@@ -195,6 +203,46 @@ function Nav:Plan(pinQuestID, keepOrder)
     self.route, self.unlocated, self.total = route, unlocated, total
     self.start = start
     ns:Fire("ROUTE_CHANGED")
+    self:WatchLocations()
+end
+
+--- True while a ready quest has no location, or a stop rests on a weak one (the quest's start
+-- pin or a stale waypoint), so a better answer may still arrive (POIs load, Questie finishes).
+function Nav:HasWeakLocations()
+    if #self.unlocated > 0 then return true end
+    for _, stop in ipairs(self.route) do
+        if stop.source == "start" or stop.source == "waypoint" then return true end
+    end
+    return false
+end
+
+-- Looks again at weak or missing locations, a bounded number of times, while someone is watching.
+function Nav:WatchLocations()
+    if not self:HasWeakLocations() then
+        locationRetries = 0
+        return
+    end
+    if locationRetryPending or locationRetries >= LOCATION_RETRIES then return end
+    if not (self.active or (ns.UI and ns.UI:IsShown())) then return end
+    locationRetryPending = true
+    locationRetries = locationRetries + 1
+    C_Timer.After(LOCATION_DELAY, function()
+        locationRetryPending = false
+        Nav:RefreshLocations(true)
+    end)
+end
+
+--- Re-plans (keeping the order) so later-arriving locations and titles show up.
+-- Event-driven calls (POI updates arrive in bursts) are throttled; `force` skips that.
+function Nav:RefreshLocations(force)
+    if not (self.active or (ns.UI and ns.UI:IsShown())) then return end
+    if not self:HasWeakLocations() then return end
+    local now = GetTime()
+    if not force and lastLocationRefresh and now - lastLocationRefresh < 5 then return end
+    lastLocationRefresh = now
+    local current = self:Current()
+    self:Plan(current and current.key, true)
+    if self.active then self:Guide() end
 end
 
 --- Drops stops whose quests are no longer ready (no re-ordering).
@@ -246,9 +294,12 @@ local function routeSignature(route)
         if stop.skipped then break end
         local ids = {}
         for k, e in ipairs(stop.entries) do ids[k] = e.questID end
-        parts[i] = table.concat(ids, "+")
+        -- What the provider is shown: quests, where, and the name. A later, better location or a
+        -- title that finished loading must reach it too.
+        parts[i] = table.concat(ids, "+") .. "@" .. stop.mapID .. ":" ..
+            math.floor(stop.mapX * 10000) .. "," .. math.floor(stop.mapY * 10000) .. "=" .. stop.label
     end
-    return table.concat(parts, ",")
+    return table.concat(parts, "\n")
 end
 
 function Nav:Guide(force)
@@ -294,10 +345,18 @@ function Nav:Guide(force)
                 ns.Print(L.CHAT_REFUSED, provider.label, reason and (" " .. L.STATUS_REFUSED_WHY:format(tostring(reason))) or "")
             end
             setStatus("refused")
+            -- Often only "not ready yet" (a provider still loading): offer the route again a few times.
+            if refusedRetries < REFUSED_RETRIES then
+                refusedRetries = refusedRetries + 1
+                C_Timer.After(REFUSED_DELAY, function()
+                    if Nav.active and Nav.status == "refused" then Nav:Guide(true) end
+                end)
+            end
         end
         return
     end
     self.pendingGuide, self.refusal = nil, nil
+    refusedRetries = 0
     self.shownSig = sig
     setStatus("guiding")
 
@@ -352,6 +411,7 @@ end
 -- @param resuming   internal: this is the login resume, so a failure keeps the saved flag
 function Nav:Start(pinQuestID, resuming)
     if not resuming then resumeUntil = nil end
+    refusedRetries, locationRetries = 0, 0
     Scanner:Refresh()
     if not pinQuestID and self.status == "lost" and self.route[1] then
         pinQuestID = self.route[1].key   -- resume where guidance was lost
@@ -371,11 +431,13 @@ function Nav:Start(pinQuestID, resuming)
     self:SetActive(true)
     self.shownSig = nil
     self:Guide(true)
+    self:WatchLocations()   -- the plan above ran before the route was marked active
     return true
 end
 
 function Nav:Stop()
     resumeUntil = nil
+    self.refusal = nil
     self:SetActive(false)
     if self.provider then self.provider:Clear() end
     self.shownSig, self.announced, self.pendingGuide = nil, nil, nil
@@ -412,6 +474,7 @@ end
 
 --- Plans again from where the player stands, including skipped stops.
 function Nav:Recalculate()
+    refusedRetries, locationRetries = 0, 0
     wipe(self.skipped)
     Scanner:Refresh()
     self:Plan()
@@ -455,6 +518,12 @@ ns:RegisterEvent("PLAYER_REGEN_ENABLED", function()
     if Nav.pendingGuide then Nav:Guide(true) end
 end)
 
+-- Locations that were missing or weak may be available now. Coalesced: POI updates come in bursts.
+local refreshLocations = ns.Coalesce(1, function() Nav:RefreshLocations() end)
+local refreshLocationsNow = ns.Coalesce(1, function() Nav:RefreshLocations(true) end)
+ns:RegisterEvent("QUEST_POI_UPDATE", function() refreshLocations() end)
+ns:On("QUESTIE_READY", function() refreshLocationsNow() end)
+
 -------------------------------------------------------------------------------
 -- Resume after login / reload
 -------------------------------------------------------------------------------
@@ -462,17 +531,31 @@ end)
 -- attempt may find nothing. Keep trying (on quest events, and once at the end)
 -- for RESUME_TIMEOUT seconds before giving up; the saved flag survives until then.
 
+local resumeExtended = false
+
 local function attemptResume()
     if not resumeUntil then return end
+    local now = GetTime()
     if Nav.active then
+        -- Started, but the provider said no (not ready yet): offer it again.
+        if Nav.status == "refused" or Nav.status == "noprovider" then Nav:Guide(true) end
+    else
+        Nav:Start(nil, true)
+    end
+    if Nav.active and Nav.status == "guiding" then
         resumeUntil = nil
         return
     end
-    if Nav:Start(nil, true) then
+    if now >= resumeUntil then
+        -- QuestieDB may still be waiting for Questie; locations can arrive late. Wait once more.
+        if not resumeExtended and ns.QuestieSource:State() == "waiting" then
+            resumeExtended = true
+            resumeUntil = now + RESUME_QUESTIE_WAIT
+            C_Timer.After(RESUME_QUESTIE_WAIT + 0.5, attemptResume)
+            return
+        end
         resumeUntil = nil
-    elseif GetTime() >= resumeUntil then
-        resumeUntil = nil
-        ns.charDB.active = false   -- nothing left to resume
+        if not Nav.active then ns.charDB.active = false end   -- nothing left to resume
     end
 end
 
@@ -480,9 +563,11 @@ local retryResume = ns.Coalesce(0.5, attemptResume)
 local function onQuestData() if resumeUntil then retryResume() end end
 ns:RegisterEvent("QUEST_LOG_UPDATE", onQuestData)
 ns:RegisterEvent("QUEST_POI_UPDATE", onQuestData)
+ns:On("QUESTIE_READY", onQuestData)
 
 ns:On("LOGIN", function()
     if ns.charDB.active and ns.db.resume then
+        resumeExtended = false
         resumeUntil = GetTime() + RESUME_TIMEOUT
         C_Timer.After(RESUME_DELAY, attemptResume)
         C_Timer.After(RESUME_TIMEOUT + 0.5, attemptResume)

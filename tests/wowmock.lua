@@ -18,8 +18,8 @@ M.waypoints = {}        -- questID -> { mapID, x, y }
 M.inCombat = false
 M.userWaypoint = nil
 M.faction = "Alliance"
-M.errors = {}           -- errors routed to the error handler while swallowErrors is set
-M.swallowErrors = false -- false: the error handler rethrows, so a failing handler fails the test
+M.errors = {}           -- errors routed to the error handler (the test harness fails a test that leaves any)
+M.swallowErrors = false -- true: a test expects errors and checks M.errors itself
 M.addons = {}           -- addon name -> { loaded = bool, version = string }
 
 local function vec(x, y)
@@ -42,9 +42,7 @@ function M.install()
     _G.Enum = { UIMapType = { Cosmic = 0, World = 1, Continent = 2, Zone = 3, Dungeon = 4, Micro = 5 } }
     _G.DEFAULT_CHAT_FRAME = { AddMessage = function(_, msg) M.chat[#M.chat + 1] = msg end }
     _G.geterrorhandler = function()
-        return function(err)
-            if M.swallowErrors then M.errors[#M.errors + 1] = err else error(err, 0) end
-        end
+        return function(err) M.errors[#M.errors + 1] = err end
     end
     _G.GetBuildInfo = function() return "1.60.1", "71139", "Nov 1 2026", 16001 end
     _G.GetLocale = function() return "enUS" end
@@ -67,9 +65,15 @@ function M.install()
         return f
     end
 
+    -- Timers honour their delay on a simulated clock (M.now). runTimers() runs the short ones
+    -- (coalescing delays, up to SHORT seconds ahead); M.advance(seconds) moves time and runs
+    -- everything that falls due, in order, including timers scheduled meanwhile.
     _G.C_Timer = {
-        After = function(_, fn) timers[#timers + 1] = fn end,
-        NewTimer = function(_, fn) timers[#timers + 1] = fn; return { Cancel = function() end } end,
+        After = function(delay, fn) timers[#timers + 1] = { at = M.now + (delay or 0), fn = fn } end,
+        NewTimer = function(delay, fn)
+            timers[#timers + 1] = { at = M.now + (delay or 0), fn = fn }
+            return { Cancel = function() end }
+        end,
         NewTicker = function() return { Cancel = function() end } end,
     }
 
@@ -152,14 +156,41 @@ function M.fire(event, ...)
     end
 end
 
+local SHORT = 2
+
+local function earliest(limit)
+    local best, bestIndex
+    for i, t in ipairs(timers) do
+        if t.at <= limit and (not best or t.at < best.at) then best, bestIndex = t, i end
+    end
+    return best, bestIndex
+end
+
+-- Runs timers due within SHORT seconds of now (the clock does not move).
 function M.runTimers()
     local guard = 0
-    while #timers > 0 and guard < 100 do
-        local list = timers
-        timers = {}
-        for _, fn in ipairs(list) do fn() end
+    while guard < 500 do
+        local t, i = earliest(M.now + SHORT)
+        if not t then return end
+        table.remove(timers, i)
+        t.fn()
         guard = guard + 1
     end
+end
+
+-- Moves the clock forward, running every timer that falls due on the way.
+function M.advance(seconds)
+    local target = M.now + seconds
+    local guard = 0
+    while guard < 2000 do
+        local t, i = earliest(target)
+        if not t then break end
+        table.remove(timers, i)
+        if t.at > M.now then M.now = t.at end
+        t.fn()
+        guard = guard + 1
+    end
+    M.now = target
 end
 
 function M.reset()

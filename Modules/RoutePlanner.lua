@@ -386,22 +386,30 @@ function RoutePlanner.Refine(stops, start, previous, opts)
     return kept, keptCost, true
 end
 
---- Merges quest entries that share a turn-in NPC (or stand within mergeRadius
--- yards of each other on the same continent) into stops.
+--- Merges quest entries into stops: those handed in at the same NPC, or standing within
+-- mergeRadius yards of each other, on the same continent.
+-- A shared NPC id only merges quests that were also located close together (finisherRadius):
+-- an NPC with several spawns can be found in different places at different moments.
 -- entries: array of { questID, finisherID?, continent, x, y, zone, ... }
 -- returns: array of stops { continent, x, y, zone, finisherID?, entries = { ... } }
-function RoutePlanner.GroupStops(entries, mergeRadius)
+function RoutePlanner.GroupStops(entries, mergeRadius, finisherRadius)
     mergeRadius = mergeRadius or 8
-    local r2 = mergeRadius * mergeRadius
-    local stops, byFinisher = {}, {}
+    finisherRadius = finisherRadius or 60   -- an NPC wanders a little; a different spawn is further than this
+    local r2, f2 = mergeRadius * mergeRadius, finisherRadius * finisherRadius
+    local stops, byFinisher = {}, {}   -- byFinisher[id] = the stops that NPC has been placed at
+    local function within(stop, e, limit2)
+        if stop.continent == nil or stop.continent ~= e.continent then return false end
+        local dx, dy = stop.x - e.x, stop.y - e.y
+        return dx * dx + dy * dy <= limit2
+    end
     for _, e in ipairs(entries) do
-        local stop = e.finisherID and byFinisher[e.finisherID]
+        local stop
+        for _, candidate in ipairs(e.finisherID and byFinisher[e.finisherID] or {}) do
+            if within(candidate, e, f2) then stop = candidate; break end
+        end
         if not stop then
             for _, s in ipairs(stops) do
-                if s.continent ~= nil and s.continent == e.continent then
-                    local dx, dy = s.x - e.x, s.y - e.y
-                    if dx * dx + dy * dy <= r2 then stop = s; break end
-                end
+                if within(s, e, r2) then stop = s; break end
             end
         end
         if stop then
@@ -410,7 +418,13 @@ function RoutePlanner.GroupStops(entries, mergeRadius)
             stop = { continent = e.continent, x = e.x, y = e.y, zone = e.zone, finisherID = e.finisherID, entries = { e } }
             stops[#stops + 1] = stop
         end
-        if e.finisherID then byFinisher[e.finisherID] = stop end
+        if e.finisherID then
+            local list = byFinisher[e.finisherID]
+            if not list then list = {}; byFinisher[e.finisherID] = list end
+            local known = false
+            for _, s in ipairs(list) do if s == stop then known = true end end
+            if not known then list[#list + 1] = stop end
+        end
     end
     return stops
 end

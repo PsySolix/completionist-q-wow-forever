@@ -87,7 +87,7 @@ Guidance providers, picked automatically (or chosen in Settings):
 - `## Interface: 16001`.
 - `GetQuestUiMapID(questID, ignoreWaypoint)` takes two arguments on Forever.
 - None of the quest, map or super-track APIs used here return secret values.
-- Every client function, event and template the addon uses is checked against that source; see Development.
+- Every client function, event and template name the addon uses is checked to exist in that source; see Development.
 
 ## Data sources
 
@@ -111,14 +111,14 @@ The tests run outside the game against a small fake of the WoW API (`tests/wowmo
 - route quality is checked against brute force, plus determinism, multi-start and keep-the-order behaviour;
 - the flow is covered end to end: quest log → scanner → locator (including a fake QuestieDB) → planner → navigator → Shortest Path Forever / map pin, with combat retry, cleared guidance, resume after login, refused routes and event-order edge cases;
 - the UI smoke test builds every window with strict widgets: a misspelled widget method fails the test;
-- **every client function, event, template and table member the addon uses must be listed in `tests/verified_api.lua`**, which is only written after each name has been found in Blizzard's own Forever UI source. Adding or misspelling an API call fails the tests until it is verified:
+- **every client function, event, template and table member name the addon uses must be listed in `tests/verified_api.lua`**, which is only written after each name has been found somewhere in Blizzard's own Forever UI source. Adding or misspelling an API call fails the tests until it is verified:
 
 ```
 git clone --depth 1 --branch forever https://github.com/Gethe/wow-ui-source.git
 python3 tools/verify_api.py wow-ui-source       # needs lupa and ripgrep
 ```
 
-This proves a name exists on Forever. It does not prove its arguments and return values are right; those were read against the API documentation by hand.
+This is a typo and removal check: it proves the name exists in Blizzard's source, not that the object we call it on has it, nor that arguments and return values are right (those were read against the API documentation by hand). The limits are listed in `tools/verify_api.py`.
 
 Layout and feel still need the real client: see [docs/TESTING.md](docs/TESTING.md).
 

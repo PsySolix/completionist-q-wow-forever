@@ -392,7 +392,7 @@ T.describe("Resume after login", function()
         local ns = setup({ spf = false })
         ns.charDB.active = true
         W.fire("PLAYER_LOGIN")
-        W.runTimers()                                -- first attempts: the log is still empty
+        W.advance(4)                                 -- first attempt (after 3 s): the log is still empty
         T.eq(ns.Navigator.active, false)
         T.eq(ns.charDB.active, true, "the saved flag survives a failed attempt")
 
@@ -408,10 +408,8 @@ T.describe("Resume after login", function()
         local ns = setup({ spf = false })
         ns.charDB.active = true
         W.fire("PLAYER_LOGIN")
-        W.runTimers()
-        W.now = W.now + 30
-        W.fire("QUEST_LOG_UPDATE")
-        W.runTimers()
+        W.advance(4)
+        W.advance(30)                                -- past the 15 s window
         T.eq(ns.charDB.active, false)
         T.eq(ns.Navigator.active, false)
         T.eq(#W.chat, 0, "no message")
@@ -423,7 +421,7 @@ T.describe("Resume after login", function()
         ns.charDB.active = true
         quest(1, "A", true); turnInPOI(1, 10, 0.3, 0.3)
         W.fire("PLAYER_LOGIN")
-        W.runTimers()
+        W.advance(30)
         T.eq(ns.Navigator.active, false)
         T.eq(ns.charDB.active, false)
     end)
@@ -724,7 +722,7 @@ local function installQuestieDB(opts)
     lib.Support = { Get = function(name)
         if name ~= "ZoneDB" then return nil end
         return { private = {
-            areaIdToUiMapId = "return {[12]=10,[40]=11,[7]=20}",
+            areaIdToUiMapId = "return {[12]=10,[40]=11,[7]=20,[8]=999}",
             subZoneToParentZone = "return {[99]=12}",
         } }
     end }
@@ -876,5 +874,257 @@ T.describe("Report", function()
     T.it("reports 'dev' for an unpackaged checkout", function()
         local ns = setup({ spf = false })
         T.eq(ns.GetVersion(), "dev")
+    end)
+end)
+
+-------------------------------------------------------------------------------
+-- Findings from the second review
+-------------------------------------------------------------------------------
+
+T.describe("Locations the game cannot place", function()
+    T.it("a QuestieDB spawn on an unplaceable map does not replace a usable start pin", function()
+        local ns = setup({ spf = false })
+        local db = installQuestieDB()
+        db.quests[7] = { { 100 }, {} }
+        db.npcs[100] = { spawns = { [8] = { { 50, 50 } } }, friendly = "AH" }     -- area 8 -> map 999: not on any continent
+        quest(7, "Start pin only", true)
+        W.questMap[7] = 10
+        W.pois[10] = { { questID = 7, x = 0.1, y = 0.1, isQuestStart = true } }
+        local loc = ns.TurnInLocator:Locate(7)
+        T.truthy(loc, "still located")
+        T.eq(loc.source, "start")
+    end)
+
+    T.it("QuestieDB skips unplaceable spawns and uses one that can be placed", function()
+        local ns = setup({ spf = false })
+        local db = installQuestieDB()
+        db.quests[7] = { { 100 }, {} }
+        db.npcs[100] = { spawns = { [8] = { { 50, 50 } }, [12] = { { 20, 20 } } }, friendly = "AH" }
+        local map, x = ns.QuestieSource:Locate(7)
+        T.eq(map, 10); T.near(x, 0.2)
+    end)
+
+    T.it("QuestieDB answers nothing when its only spawn is unplaceable", function()
+        local ns = setup({ spf = false })
+        local db = installQuestieDB()
+        W.player = nil                                   -- no position to prefer one over another
+        db.quests[7] = { { 100 }, {} }
+        db.npcs[100] = { spawns = { [8] = { { 50, 50 } } }, friendly = "AH" }
+        T.eq(ns.QuestieSource:Locate(7), nil)
+    end)
+
+    T.it("a bundled row on an unplaceable map is ignored too", function()
+        local ns = setup({ spf = false })
+        ns.TurnInData[7] = { 9, 999, 50, 50 }
+        quest(7, "A", true)
+        W.questMap[7] = 10
+        W.pois[10] = { { questID = 7, x = 0.1, y = 0.1, isQuestStart = true } }
+        T.eq(ns.TurnInLocator:Locate(7).source, "start")
+    end)
+end)
+
+T.describe("An active route picks up late information", function()
+    T.it("a title that loads late reaches the provider", function()
+        local ns, spf = setup()
+        quest(7, "", true); turnInPOI(7, 10, 0.3, 0.3)
+        ns.Navigator:Start()
+        T.eq(spf.calls[#spf.calls].stops[1].title, "Quest 7")
+        W.log[1].title = "Real Title"
+        W.fire("QUEST_LOG_UPDATE"); W.runTimers()
+        T.eq(spf.calls[#spf.calls].stops[1].title, "Real Title")
+    end)
+
+    T.it("a location that appears later turns an unlocated quest into a stop", function()
+        local ns, spf = setup()
+        quest(1, "A", true); turnInPOI(1, 10, 0.2, 0.2)
+        quest(8, "Late", true)                           -- no marker yet
+        ns.Navigator:Start()
+        T.eq(#ns.Navigator.unlocated, 1)
+        turnInPOI(8, 10, 0.6, 0.6)                       -- the map data arrives
+        W.fire("QUEST_POI_UPDATE"); W.runTimers()
+        T.eq(#ns.Navigator.unlocated, 0)
+        T.eq(#spf.calls[#spf.calls].stops, 2)
+    end)
+
+    T.it("looks again on its own for a bounded number of times", function()
+        local ns = setup({ spf = false })
+        quest(1, "A", true); turnInPOI(1, 10, 0.2, 0.2)
+        quest(8, "Never located", true)
+        local locates = 0
+        local oLocate = ns.TurnInLocator.Locate
+        ns.TurnInLocator.Locate = function(self, id) locates = locates + 1; return oLocate(self, id) end
+        ns.Navigator:Start()
+        local afterStart = locates
+        W.advance(120)                                   -- long enough for every scheduled re-lookup
+        T.truthy(locates > afterStart, "looked again")
+        T.truthy(locates < afterStart + 20, "but not forever: " .. (locates - afterStart) .. " extra")
+    end)
+
+    T.it("a route without weak locations schedules nothing", function()
+        local ns = setup({ spf = false })
+        quest(1, "A", true); turnInPOI(1, 10, 0.2, 0.2)
+        ns.Navigator:Start()
+        local before = ns.Navigator.total
+        W.runTimers()
+        T.eq(ns.Navigator.total, before)
+    end)
+end)
+
+T.describe("Waiting for Questie", function()
+    local function fakeQuestie()
+        local q = { API = { isReady = false } }
+        q.API.RegisterOnReady = function(fn) q.onReady = fn; return true end
+        _G.Questie = q
+        return q
+    end
+
+    T.it("locates quests once Questie says it is ready", function()
+        local ns, spf = setup()
+        local db = installQuestieDB()
+        db.quests[9] = { { 100 }, {} }
+        db.npcs[100] = { spawns = { [12] = { { 40, 40 } } }, friendly = "AH" }
+        local q = fakeQuestie()
+        quest(1, "A", true); turnInPOI(1, 10, 0.2, 0.2)
+        quest(9, "Only Questie knows", true)
+        ns.Navigator:Start()
+        T.eq(#ns.Navigator.unlocated, 1)
+        T.truthy(q.onReady, "registered for Questie's ready callback")
+        q.API.isReady = true
+        q.onReady()
+        W.runTimers()
+        T.eq(#ns.Navigator.unlocated, 0)
+        T.eq(#spf.calls[#spf.calls].stops, 2)
+    end)
+
+    T.it("stops waiting after the timeout and reads the database as it stands", function()
+        local ns = setup({ spf = false })
+        local db = installQuestieDB()
+        db.quests[9] = { { 100 }, {} }
+        db.npcs[100] = { spawns = { [12] = { { 40, 40 } } }, friendly = "AH" }
+        local q = fakeQuestie()
+        quest(1, "A", true); turnInPOI(1, 10, 0.2, 0.2)
+        quest(9, "Only Questie knows", true)
+        ns.Navigator:Start()
+        T.eq(#ns.Navigator.unlocated, 1)
+        W.advance(61)                                    -- the 60 s fallback
+        T.eq(q.API.isReady, false)
+        T.eq(#ns.Navigator.unlocated, 0)
+        T.eq(ns.QuestieSource:State(), "ready")
+    end)
+
+    T.it("a resume at login waits for Questie instead of giving up", function()
+        local ns = setup({ spf = false })
+        local db = installQuestieDB()
+        db.quests[9] = { { 100 }, {} }
+        db.npcs[100] = { spawns = { [12] = { { 40, 40 } } }, friendly = "AH" }
+        local q = fakeQuestie()
+        quest(9, "Only Questie knows", true)
+        ns.charDB.active = true
+        W.fire("PLAYER_LOGIN")
+        W.advance(4)
+        T.eq(ns.Navigator.active, false)
+        W.advance(16)                                    -- past the normal 15 s resume window
+        T.eq(ns.charDB.active, true, "still waiting for Questie")
+        q.API.isReady = true
+        q.onReady()
+        W.runTimers()
+        T.eq(ns.Navigator.active, true)
+        T.eq(ns.Navigator.status, "guiding")
+    end)
+end)
+
+T.describe("A provider that says no", function()
+    T.it("is offered the route again a bounded number of times, and recovers", function()
+        local ns, spf = setup()
+        quest(1, "A", true); turnInPOI(1, 10, 0.3, 0.3)
+        local attempts, goodAfter = 0, 3
+        local real = spf.NavigateRoute
+        spf.NavigateRoute = function(...)
+            attempts = attempts + 1
+            if attempts < goodAfter then return false end   -- bare false: "not ready"
+            return real(...)
+        end
+        ns.Navigator:Start()
+        T.eq(ns.Navigator.status, "refused")
+        W.runTimers()
+        T.eq(ns.Navigator.status, "guiding")
+        T.eq(attempts, goodAfter)
+    end)
+
+    T.it("gives up retrying after a few attempts", function()
+        local ns, spf = setup()
+        quest(1, "A", true); turnInPOI(1, 10, 0.3, 0.3)
+        local attempts = 0
+        spf.NavigateRoute = function() attempts = attempts + 1; return false end
+        ns.Navigator:Start()
+        W.runTimers()
+        T.eq(attempts, 6, "the first try and five retries")
+        T.eq(ns.Navigator.status, "refused")
+        T.eq(chatCount("refused the route"), 1, "said once")
+    end)
+
+    T.it("a login resume keeps going while the provider refuses", function()
+        local ns, spf = setup()
+        quest(1, "A", true); turnInPOI(1, 10, 0.3, 0.3)
+        local real, attempts = spf.NavigateRoute, 0
+        spf.NavigateRoute = function(...)
+            attempts = attempts + 1
+            if attempts < 4 then return false end
+            return real(...)
+        end
+        ns.charDB.active = true
+        W.fire("PLAYER_LOGIN")
+        W.advance(12)
+        T.eq(ns.Navigator.status, "guiding")
+        T.eq(ns.charDB.active, true)
+    end)
+
+    T.it("Stop clears a stale refusal", function()
+        local ns, spf = setup()
+        spf.refuse = "invalid"
+        quest(1, "A", true); turnInPOI(1, 10, 0.3, 0.3)
+        ns.Navigator:Start()
+        T.eq(ns.Navigator.refusal, "invalid")
+        ns.Navigator:Stop()
+        T.eq(ns.Navigator.refusal, nil)
+    end)
+end)
+
+T.describe("Scanner change latch", function()
+    T.it("a quick read before the refresh runs does not swallow the change", function()
+        local ns = setup({ spf = false })
+        ns.Navigator.active = true                      -- somebody is watching
+        local fired = 0
+        ns:On("READY_CHANGED", function() fired = fired + 1 end)
+        quest(1, "A", true); turnInPOI(1, 10, 0.3, 0.3)
+        W.fire("QUEST_LOG_UPDATE")                      -- dirty, refresh scheduled
+        ns.QuestScanner:Get()                           -- e.g. the compartment tooltip rescans first
+        W.runTimers()
+        T.eq(fired, 1)
+        W.fire("QUEST_LOG_UPDATE"); W.runTimers()
+        T.eq(fired, 1, "announced exactly once")
+    end)
+end)
+
+T.describe("QuestieDB failure and versions", function()
+    T.it("an error in QuestieDB is reported once, then it is left alone", function()
+        local ns = setup({ spf = false })
+        installQuestieDB()
+        _G.LibQuestieDB.Quest.Get = function() error("db exploded") end
+        W.swallowErrors = true
+        ns.QuestieSource:Locate(5)
+        ns.QuestieSource:Locate(6)
+        ns.QuestieSource:Locate(7)
+        T.eq(#W.errors, 1)
+        T.eq(ns.QuestieSource:State(), "failed")
+    end)
+
+    T.it("the version shown has no leading v, and /cq version adds one", function()
+        local ns = setup({ spf = false })
+        W.addons.CompletionistQ = { loaded = true, version = "v0.2.0" }
+        T.eq(ns.GetVersion(), "0.2.0")
+        SlashCmdList.COMPLETIONISTQ("version")
+        T.truthy(W.chat[#W.chat]:find("v0.2.0", 1, true))
+        T.truthy(not W.chat[#W.chat]:find("vv0.2.0", 1, true))
     end)
 end)

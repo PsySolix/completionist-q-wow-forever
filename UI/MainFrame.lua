@@ -323,7 +323,8 @@ local function create()
 
     frame:SetScript("OnShow", function()
         PlaySound(SOUNDKIT.IG_QUEST_LOG_OPEN)
-        local changed = ns.QuestScanner:Scan()
+        ns.QuestScanner:Scan()
+        local changed = ns.QuestScanner:Consume()
         if not Nav.active then
             Nav:Plan()               -- fires ROUTE_CHANGED -> Refresh
         else

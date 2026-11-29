@@ -17,14 +17,10 @@ local eventHandlers = {}   -- event -> array of functions
 -- One handler's error must not stop the ones after it (a failing scanner handler
 -- would otherwise keep the navigator from ever seeing QUEST_TURNED_IN). The error
 -- still reaches the player's error handler (BugSack, the default popup).
-local function report(err)
-    local handler = geterrorhandler and geterrorhandler()
-    if handler then handler(err) end
-end
-
-local function run(fn, ...)
-    local ok, err = pcall(fn, ...)
-    if not ok then report(err) end
+-- xpcall hands the error handler a live stack, so BugSack shows the full traceback. Lua 5.1's
+-- xpcall takes no extra arguments, hence the closure; handlers receive at most a few.
+local function run(fn, a, b, c, d, e)
+    xpcall(function() fn(a, b, c, d, e) end, geterrorhandler())
 end
 
 eventFrame:SetScript("OnEvent", function(_, event, ...)
@@ -170,7 +166,7 @@ function ns.IsEmpty(t) return next(t) == nil end
 function ns.GetVersion()
     local v = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON_NAME, "Version")
     if not v or v == "" or v:find("@", 1, true) then return "dev" end
-    return v
+    return (v:gsub("^v", ""))   -- tags are "v1.2.3"; show "1.2.3" and let callers add the "v"
 end
 
 -------------------------------------------------------------------------------
@@ -213,7 +209,8 @@ SlashCmdList.COMPLETIONISTQ = function(msg)
     elseif cmd == "config" or cmd == "settings" or cmd == "options" then
         ns.OpenSettings()
     elseif cmd == "version" then
-        ns.Print("v%s", ns.GetVersion())
+        local v = ns.GetVersion()
+        ns.Print(v == "dev" and v or ("v" .. v))
     elseif cmd == "report" then
         ns.UI:ShowReport()
     else

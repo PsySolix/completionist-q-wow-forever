@@ -12,8 +12,16 @@ must be found in the source, as a definition (best) or, failing that, as somethi
 own code uses. Anything not found is listed and the run fails, so a misspelled or removed
 API cannot reach a release.
 
-What this proves: the name exists on Forever. It does not prove a call's arguments or
-return values are right; those were reviewed by hand against the API documentation.
+What this proves: the name exists somewhere in Blizzard's Forever UI source. That is a typo and
+removal check, not a proof that the object we call a method on has it, nor that arguments and
+return values are right (those were read against the API documentation by hand). Known limits:
+- a method name is matched anywhere in Blizzard's code (":Add(" on a Settings container is "found"
+  through an unrelated mixin);
+- names the addon also defines itself are skipped by the scanner (except those in ALWAYS_CHECK
+  in tests/api_scan.lua);
+- a global's fallback match can be a comment or glue-screen code;
+- parent keys (frame.Inset, scroll.EditBox) and third-level members (Settings.VarType.String)
+  are not checked; they were verified by hand.
 
 Requires: lupa (pip install lupa), ripgrep (rg).
 """
@@ -47,7 +55,7 @@ class Source:
     def rg(self, pattern, *, docs_only=False):
         """First match as 'relative/path:line', or None."""
         target = self.docs if docs_only else self.addons
-        cmd = ["rg", "-P", "-n", "-m1", "--no-heading", "-g", "*.lua", "-g", "*.xml", "-e", pattern, target]
+        cmd = ["rg", "-P", "-n", "-m1", "--sort", "path", "--no-heading", "-g", "*.lua", "-g", "*.xml", "-e", pattern, target]
         out = subprocess.run(cmd, capture_output=True, text=True).stdout.splitlines()
         if not out:
             return None
