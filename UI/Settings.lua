@@ -50,6 +50,13 @@ local function register()
     Settings.CreateSlider(category, scale, options)
     scale:SetValueChangedCallback(function() ns.UI:ApplyScale() end)
 
+    -- Saved inverted (db.minimap.hide, as minimap-button addons keep it), so a proxy shows "Show".
+    local minimapButton = Settings.RegisterProxySetting(category, "CompletionistQ_minimapButton",
+        Settings.VarType.Boolean, L.SETTING_MINIMAP, not ns.defaults.minimap.hide,
+        function() return ns.MinimapButton:GetVisible() end,
+        function(show) ns.MinimapButton:SetVisible(show) end)
+    Settings.CreateCheckbox(category, minimapButton, L.SETTING_MINIMAP_TIP)
+
     Settings.RegisterAddOnCategory(category)
 end
 

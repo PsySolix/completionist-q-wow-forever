@@ -267,6 +267,13 @@ local function installUI()
             GetValue = function(self) return self.tbl[self.key] end,
         }
     end
+    function S.RegisterProxySetting(_, variable, varType, name, default, getValue)
+        return {
+            variable = variable, varType = varType, name = name, default = default,
+            SetValueChangedCallback = function() end,
+            GetValue = function() return getValue() end,
+        }
+    end
     function S.CreateControlTextContainer()
         local data = A()
         return {

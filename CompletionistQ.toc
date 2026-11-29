@@ -29,4 +29,5 @@ Modules\Report.lua
 
 UI\MainFrame.lua
 UI\ReportFrame.lua
+UI\MinimapButton.lua
 UI\Settings.lua

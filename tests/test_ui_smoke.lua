@@ -33,8 +33,9 @@ local noop = function() end
 for _, n in ipairs({
     "ClearAllPoints", "SetFrameStrata", "SetToplevel", "SetClampedToScreen", "SetMovable", "EnableMouse",
     "RegisterForDrag", "SetUserPlaced", "StartMoving", "StopMovingOrSizing", "SetJustifyH", "SetWordWrap",
-    "SetColorTexture", "SetAllPoints", "SetAtlas", "SetTexture", "RegisterForClicks", "SetFontObject",
+    "SetColorTexture", "SetAllPoints", "SetAtlas", "RegisterForClicks", "SetFontObject",
     "SetAutoFocus", "SetFocus", "HighlightText", "SetCursorPosition", "SetTitle",
+    "SetFrameLevel", "SetHighlightTexture", "LockHighlight", "UnlockHighlight",
 }) do methods[n] = noop end
 
 function methods.SetPoint(self, point, a, b, c, d)
@@ -48,6 +49,12 @@ function methods.SetSize(self, w, h) self._w, self._h = w, h end
 function methods.SetWidth(self, w) self._w = w end
 function methods.SetHeight(self, h) self._h = h end
 function methods.GetWidth(self) return self._w or 200 end
+function methods.GetHeight(self) return self._h or 200 end
+function methods.SetTexture(self, t) self._texture = t end
+function methods.SetTexCoord(self, ...) self._texCoord = { ... } end
+function methods.AddMaskTexture(self, mask) self._mask = mask end
+function methods.GetEffectiveScale(self) return self._scale end
+function methods.GetCenter(self) return self._cx, self._cy end
 function methods.SetText(self, t) self._text = t end
 function methods.GetText(self) return self._text end
 function methods.SetTextColor(self, r, g, b) self._color = { r, g, b } end
@@ -87,6 +94,7 @@ function methods.GetTop(self)
 end
 function methods.CreateFontString() return newWidget() end
 function methods.CreateTexture() return newWidget() end
+function methods.CreateMaskTexture() return newWidget() end
 
 -- Fire a hooked or set script, the way the client runs them.
 local function runScript(w, name, ...)
@@ -98,7 +106,7 @@ end
 -- Environment
 -------------------------------------------------------------------------------
 
-local pool, rows, initializer, lastItems, tooltipLines
+local pool, rows, initializer, lastItems, tooltipLines, tooltipAnchor, proxies
 
 local function strictTable(name, members)
     return setmetatable(members, {
@@ -114,6 +122,7 @@ local function installUI()
     _G.CreateFrame = function(_, name, parent, template)
         if not parent then return baseCreateFrame() end   -- the core's event frame
         local w = newWidget(name, template)
+        w._parent = parent
         if name then _G[name] = w end
         if template == "ButtonFrameTemplate" then w.Inset = newWidget() end
         if template == "InputScrollFrameTemplate" then
@@ -148,7 +157,7 @@ local function installUI()
     _G.CreateDataProvider = function(items) return items end
 
     _G.GameTooltip = strictTable("GameTooltip", {
-        SetOwner = function() tooltipLines = {} end,
+        SetOwner = function(_, owner, anchor) tooltipLines, tooltipAnchor = {}, { owner = owner, anchor = anchor } end,
         SetPoint = noop,
         AddLine = function(_, text) tooltipLines[#tooltipLines + 1] = text end,
         Show = noop,
@@ -186,6 +195,10 @@ local function installUI()
         VarType = { Boolean = "b", Number = "n", String = "s" },
         RegisterVerticalLayoutCategory = function() return { GetID = function() return 1 end } end,
         RegisterAddOnSetting = function(cat, variable, key, tbl) return setting(cat, variable, key, tbl) end,
+        RegisterProxySetting = function(_, variable, _, _, _, getter, setter)
+            proxies[variable] = { GetValue = function() return getter() end, SetValue = function(_, v) setter(v) end }
+            return proxies[variable]
+        end,
         CreateControlTextContainer = function()
             local data = {}
             return { Add = function(_, v, l) data[#data + 1] = { v, l } end, GetData = function() return data end }
@@ -198,16 +211,24 @@ local function installUI()
         OpenToCategory = function() _G.settingsOpened = true end,
     })
     _G.C_Timer.NewTicker = function() return { Cancel = noop } end
+
+    -- The minimap: 140 wide, centred at (500, 400) in its own units, effective scale 2.
+    _G.Minimap = newWidget("Minimap")
+    _G.Minimap._w, _G.Minimap._h, _G.Minimap._cx, _G.Minimap._cy, _G.Minimap._scale = 140, 140, 500, 400, 2
+    _G.GetCursorPosition = function() return 0, 0 end
+    _G.GetMinimapShape = nil   -- set by square-minimap addons only
 end
 
 local FILES = W.addonFiles()   -- exactly what the TOC loads
 
-local function setup()
+-- savedDB: CompletionistQDB as the saved variables left it (nil: a first login).
+local function setup(savedDB)
     W.reset(); W.install()
     W.maps[10] = { continent = 1, ox = 0, oy = 0, w = 1000, h = 1000, name = "Elwynn Forest" }
     _G.ShortestPathForever, _G.TomTom, _G.LibQuestieDB, _G.Questie = nil, nil, nil, nil
-    _G.CompletionistQDB, _G.CompletionistQCharDB = nil, nil
-    pool, rows, lastItems, tooltipLines = {}, {}, nil, {}
+    _G.CompletionistQDB, _G.CompletionistQCharDB = savedDB, nil
+    _G.CompletionistQMinimapButton = nil
+    pool, rows, lastItems, tooltipLines, tooltipAnchor, proxies = {}, {}, nil, {}, nil, {}
     installUI()
     local ns = W.loadAddon(FILES)
     W.fire("ADDON_LOADED", "CompletionistQ")
@@ -325,5 +346,143 @@ T.describe("UI smoke (strict widgets)", function()
         local said = false
         for _, line in ipairs(W.chat) do if line:find("combat", 1, true) then said = true end end
         T.truthy(said)
+    end)
+
+    T.it("minimap button: built at login on the minimap's edge, with a copy of the default settings", function()
+        local ns = setup()
+        T.truthy(ns.db.minimap ~= ns.defaults.minimap, "the saved table is a copy, not the defaults themselves")
+        T.eq(_G.CompletionistQMinimapButton, nil, "nothing before login")
+        W.fire("PLAYER_LOGIN")
+        local b = _G.CompletionistQMinimapButton
+        T.truthy(b and b:IsShown())
+        T.eq(b._parent, _G.Minimap)
+        local p = b._points.CENTER
+        T.eq(p.rel, _G.Minimap)
+        T.eq(p.relPoint, "CENTER")
+        -- The default 200 degrees, on a circle 5 outside the 140-wide minimap.
+        T.near(p.x, 75 * math.cos(math.rad(200)), 1e-9)
+        T.near(p.y, 75 * math.sin(math.rad(200)), 1e-9)
+        T.eq(ns.defaults.minimap.angle, 200, "dragging never edits the defaults")
+    end)
+
+    T.it("minimap button: placed by angle on round, square and corner-shaped minimaps", function()
+        local function placed(angle, shape)
+            setup({ minimap = { angle = angle } })
+            if shape then _G.GetMinimapShape = function() return shape end end
+            W.fire("PLAYER_LOGIN")
+            local p = _G.CompletionistQMinimapButton._points.CENTER
+            return p.x, p.y
+        end
+        local function at(angle, shape, x, y)
+            local px, py = placed(angle, shape)
+            local where = ("%s at %s"):format(shape or "round", tostring(angle))
+            T.near(px, x, 1e-6, where .. " x")
+            T.near(py, y, 1e-6, where .. " y")
+        end
+        local diag = math.sqrt(2 * 75 * 75) - 10   -- a square corner: out along the diagonal, 10 in
+        local c45 = math.cos(math.rad(45))
+        at(0, nil, 75, 0)
+        at(90, nil, 0, 75)
+        at(45, nil, 75 * c45, 75 * c45)
+        at(180, "ROUND", -75, 0)
+        at(0, "SQUARE", 75, 0)
+        at(90, "SQUARE", 0, 75)
+        at(45, "SQUARE", diag * c45, diag * c45)
+        at(30, "SQUARE", 75, diag * 0.5)                   -- clamped onto the right edge
+        at(225, "SQUARE", -diag * c45, -diag * c45)
+        at(135, "CORNER-TOPLEFT", -75 * c45, 75 * c45)     -- the round corner
+        at(45, "CORNER-TOPLEFT", diag * c45, diag * c45)   -- a square one
+        at(90, "SOMETHING-NEW", 0, 75)                     -- an unknown shape counts as round
+        at("east", nil, 75 * math.cos(math.rad(200)), 75 * math.sin(math.rad(200)))   -- damaged: the default
+        T.eq(CompletionistQDB.minimap.hide, false, "a key missing from the saved table is filled in")
+    end)
+
+    T.it("minimap button: dragging follows the cursor around the edge and saves the angle on drop", function()
+        local ns = setup()
+        W.fire("PLAYER_LOGIN")
+        local b = _G.CompletionistQMinimapButton
+        T.eq(b._scripts.OnUpdate, nil, "no OnUpdate while idle")
+        runScript(b, "OnDragStart")
+        T.truthy(b._scripts.OnUpdate, "follows the cursor while dragging")
+        -- Cursor pixels / effective scale 2 = (500, 500): straight above the centre (500, 400).
+        _G.GetCursorPosition = function() return 1000, 1000 end
+        runScript(b, "OnUpdate", 0.016)
+        T.near(b._points.CENTER.x, 0, 1e-9)
+        T.near(b._points.CENTER.y, 75, 1e-9)
+        T.eq(ns.db.minimap.angle, 200, "saved on drop, not every frame")
+        -- Down and left of the centre: atan2 says -135, saved as 225.
+        _G.GetCursorPosition = function() return 800, 600 end
+        runScript(b, "OnUpdate", 0.016)
+        runScript(b, "OnDragStop")
+        T.near(ns.db.minimap.angle, 225, 1e-9)
+        T.eq(b._scripts.OnUpdate, nil, "the OnUpdate goes with the drag")
+        -- After a reload the button comes back where it was dropped.
+        setup(CompletionistQDB)
+        W.fire("PLAYER_LOGIN")
+        local p = _G.CompletionistQMinimapButton._points.CENTER
+        T.near(p.x, 75 * math.cos(math.rad(225)), 1e-9)
+        T.near(p.y, 75 * math.sin(math.rad(225)), 1e-9)
+    end)
+
+    T.it("minimap button: clicks and tooltip match the addon drawer entry, plus a drag hint", function()
+        local ns = setup()
+        log(1, "One", true, 10, 0.2, 0.2)
+        W.fire("PLAYER_LOGIN")
+        local b = _G.CompletionistQMinimapButton
+        runScript(b, "OnClick", "LeftButton")
+        T.truthy(ns.UI:IsShown(), "left-click opens the window")
+        runScript(b, "OnClick", "LeftButton")
+        T.eq(ns.UI:IsShown(), false, "and closes it")
+        _G.settingsOpened = nil
+        runScript(b, "OnClick", "RightButton")
+        T.truthy(_G.settingsOpened, "right-click opens settings")
+
+        runScript(b, "OnEnter")
+        T.eq(tooltipAnchor.owner, b)
+        T.eq(tooltipAnchor.anchor, "ANCHOR_LEFT")
+        T.eq(tooltipLines[1], "Completionist Q")
+        T.truthy(tooltipLines[2]:find("ready to turn in", 1, true))
+        T.truthy(tooltipLines[3]:find("Right-click", 1, true))
+        T.truthy(tooltipLines[4]:find("Drag", 1, true))
+        local drawerEntry = newWidget()
+        CompletionistQ_OnAddonCompartmentEnter("CompletionistQ", drawerEntry)
+        T.eq(tooltipAnchor.owner, drawerEntry)
+        T.eq(#tooltipLines, 3, "the drawer entry has no drag hint")
+
+        runScript(b, "OnDragStart")
+        tooltipAnchor = nil
+        runScript(b, "OnEnter")
+        T.eq(tooltipAnchor, nil, "no tooltip while dragging")
+        runScript(b, "OnDragStop")
+        runScript(b, "OnMouseDown")
+        runScript(b, "OnMouseUp")
+    end)
+
+    T.it("minimap button: the setting and /cq minimap hide and show it at once", function()
+        local ns = setup()
+        W.fire("PLAYER_LOGIN")
+        local b = _G.CompletionistQMinimapButton
+        local setting = proxies.CompletionistQ_minimapButton
+        T.eq(setting:GetValue(), true)
+        setting:SetValue(false)
+        T.eq(b:IsShown(), false)
+        T.eq(ns.db.minimap.hide, true)
+        T.eq(setting:GetValue(), false)
+        SlashCmdList.COMPLETIONISTQ("minimap")
+        T.eq(b:IsShown(), true)
+        T.truthy(W.chat[#W.chat]:find("shown", 1, true))
+        SlashCmdList.COMPLETIONISTQ("minimap")
+        T.eq(b:IsShown(), false)
+        T.truthy(W.chat[#W.chat]:find("hidden", 1, true))
+        T.eq(setting:GetValue(), false, "the setting reads what the slash command did")
+
+        -- Hidden at login: not built until it is asked for.
+        setup({ minimap = { hide = true, angle = 90 } })
+        W.fire("PLAYER_LOGIN")
+        T.eq(_G.CompletionistQMinimapButton, nil)
+        SlashCmdList.COMPLETIONISTQ("minimap")
+        b = _G.CompletionistQMinimapButton
+        T.truthy(b and b:IsShown())
+        T.near(b._points.CENTER.y, 75, 1e-9)
     end)
 end)

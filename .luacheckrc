@@ -24,8 +24,10 @@ read_globals = {
     "GRAY_FONT_COLOR", "HIGHLIGHT_FONT_COLOR", "InCombatLockdown", "MenuUtil",
     "MinimalSliderWithSteppersMixin", "NORMAL_FONT_COLOR", "OpenWorldMap", "PlaySound",
     "ScrollBoxConstants", "ScrollUtil", "Settings", "SOUNDKIT", "UIParent", "UiMapPoint",
+    "Minimap", "GetCursorPosition",
     "ButtonFrameTemplate_HidePortrait", "tinsert", "wipe",
     "UnitFactionGroup", "geterrorhandler", "GetBuildInfo", "GetLocale",
     -- Optional integrations
     "ShortestPathForever", "TomTom",
+    "GetMinimapShape",   -- defined by square-minimap addons, never by the client
 }

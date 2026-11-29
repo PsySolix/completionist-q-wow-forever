@@ -13,6 +13,10 @@ Run the whole checklist with **only Completionist Q** enabled, then repeat the r
 - [ ] The addon list shows "Completionist Q" under the *Quests* category, with the map icon, and is not marked out of date (Interface 16001).
 - [ ] No Lua errors at login or on `/reload`.
 - [ ] The minimap addon drawer has an entry. Hover shows the ready count. Click toggles the window; right-click opens settings.
+- [ ] A round map-icon button sits on the minimap's edge (lower left), with the gold ring, drawn above the minimap's border and not hidden behind it. Hover shows the same tooltip plus a drag hint; left-click toggles the window, right-click opens settings.
+- [ ] Drag the button: it slides around the minimap's edge and follows the cursor all the way round. `/reload`: it is where you dropped it.
+- [ ] With a square-minimap addon (SexyMap, ElvUI, Leatrix Plus "square minimap") if available: the button runs along the square's edges and corners, not inside the map.
+- [ ] Settings > "Show minimap button" off hides it at once; `/cq minimap` brings it back and says so in chat (the setting follows). Hidden, then `/reload`: it stays hidden. The drawer entry stays either way.
 
 ## 2. Scanner and locator (main VERIFY items)
 

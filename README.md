@@ -55,11 +55,12 @@ Guidance providers, picked automatically (or chosen in Settings):
 ## Usage
 
 - `/cq` toggles the window (or click it in the minimap's addon drawer; right-click opens settings).
+- The round button on the minimap's edge does the same; drag it to move it around the minimap. Hide it in settings or with `/cq minimap` (again to bring it back).
 - **Start route** / **Stop**, **Skip** (current stop moves to the end), **Recalculate** (plan again from where you stand, skipped stops included).
 - Click a stop to go there next. Right-click a stop for Skip / Un-skip / Show on map.
 - `/cq ready` prints the ready quests with their resolved locations and source.
 - `/cq report` opens a selectable snapshot (versions, providers, every ready quest with where its location came from, the planned route) to paste into a bug report. It contains no character name.
-- `/cq start | stop | skip | recalc | config | version`
+- `/cq start | stop | skip | recalc | config | minimap | version`
 
 ## Install and test without CurseForge
 
@@ -102,7 +103,7 @@ You do not need CurseForge, a release or the packager to try the addon. It only 
 ## Design notes
 
 **Performance**
-- Event-driven, with no `OnUpdate`. `QUEST_LOG_UPDATE` storms only mark the scan dirty. A coalesced refresh (0.3 s) runs only while a route is active or the window is open. `READY_CHANGED` fires only when the set of ready quests really changed.
+- Event-driven, with no idle `OnUpdate` (one exists only while you drag the minimap button). `QUEST_LOG_UPDATE` storms only mark the scan dirty. A coalesced refresh (0.3 s) runs only while a route is active or the window is open. `READY_CHANGED` fires only when the set of ready quests really changed.
 - The scanner uses `C_QuestLog.GetQuestIDForLogIndex` and calls `GetInfo` (which allocates a table) only for quests that are ready.
 - Turn-in locations are cached per quest. `GetQuestsOnMap` is memoised per planning pass, so many quests on one map cost one call.
 - The planner precomputes a flat cost matrix and runs nearest-neighbour, 2-opt and Or-opt, plus a few randomised restarts (fewer on long routes, so 40 stops stay around 10 ms). The restarts use a fixed seed: the same stops always give the same route.
@@ -111,7 +112,7 @@ You do not need CurseForge, a release or the packager to try the addon. It only 
 - The UI is created on first open. Rows are pooled by the ScrollBox and set their scripts once. The only timer is a 1 s distance ticker, which exists only while the window is open and a route runs.
 
 **UI**
-- Native templates only: `ButtonFrameTemplate` (portrait hidden), `WowScrollBoxList` + `MinimalScrollBar`, `UIPanelButtonTemplate`, `MenuUtil` context menus, `GameTooltip` helpers, the 11.0.2+ `Settings` API, and the TOC addon compartment.
+- Native templates only: `ButtonFrameTemplate` (portrait hidden), `WowScrollBoxList` + `MinimalScrollBar`, `UIPanelButtonTemplate`, `MenuUtil` context menus, `GameTooltip` helpers, the 11.0.2+ `Settings` API, the TOC addon compartment, and a classic minimap button made from Blizzard's own minimap art.
 - Movable and clamped, closes with Escape, position saved per account, scale setting.
 - One clear current stop (gold accent plus the turn-in icon). Skipped stops are dimmed at the bottom. Quests without a known location are listed apart with a hint, not silently dropped. An explicit empty state.
 - The status line says which provider is guiding, and whether guidance was cleared, replaced, refused (with the reason), is waiting for combat to end, or only skipped stops are left.
@@ -172,6 +173,7 @@ Modules/Navigator.lua      route state, skip/go-next/recalculate, advance on QUE
 Modules/Report.lua         the /cq report text
 UI/MainFrame.lua           the window
 UI/ReportFrame.lua         the report window
+UI/MinimapButton.lua       the round button on the minimap's edge (drag to move)
 UI/Settings.lua            settings panel
 Data/TurnIns.lua           small bundled table (empty)
 tests/api_scan.lua         lists the client names the addon uses (shared by the test and the verifier)

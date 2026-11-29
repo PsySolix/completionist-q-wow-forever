@@ -81,15 +81,28 @@ ns.defaults = {
     scale = 1,
     zonePenalty = 150,
     pos = nil,               -- { x, y }: window TOPLEFT from the screen's bottom left, in UIParent units
+    minimap = { hide = false, angle = 200 },   -- minimap button; angle in degrees, 0 = right, counter-clockwise
 }
 
 ns.charDefaults = {
     active = false,          -- a route was running at logout
 }
 
+-- A table default is copied, never shared: the saved table is edited in place, and must not
+-- edit the defaults with it. Keys a newer version adds to such a table are filled in too.
 local function applyDefaults(db, defaults)
     for k, v in pairs(defaults) do
-        if db[k] == nil then db[k] = v end
+        if db[k] == nil then
+            if type(v) == "table" then
+                local copy = {}
+                for k2, v2 in pairs(v) do copy[k2] = v2 end
+                db[k] = copy
+            else
+                db[k] = v
+            end
+        elseif type(v) == "table" and type(db[k]) == "table" then
+            applyDefaults(db[k], v)
+        end
     end
     return db
 end
@@ -213,29 +226,47 @@ SlashCmdList.COMPLETIONISTQ = function(msg)
         ns.Print(v == "dev" and v or ("v" .. v))
     elseif cmd == "report" then
         ns.UI:ShowReport()
+    elseif cmd == "minimap" then
+        local show = not ns.MinimapButton:GetVisible()
+        ns.MinimapButton:SetVisible(show)
+        ns.Print(show and L.MINIMAP_SHOWN or L.MINIMAP_HIDDEN)
     else
         ns.Print(L.HELP)
     end
 end
 
 -------------------------------------------------------------------------------
--- Addon compartment (minimap addon drawer). Globals named in the TOC.
+-- Launchers: the addon compartment entry (minimap addon drawer) and the minimap button
+-- (UI/MinimapButton.lua) behave the same, so both call these.
 -------------------------------------------------------------------------------
 
-function CompletionistQ_OnAddonCompartmentClick(_, buttonName)
-    if buttonName == "RightButton" then
+--- Left-click toggles the window, right-click opens settings.
+function ns.LauncherClick(mouseButton)
+    if mouseButton == "RightButton" then
         ns.OpenSettings()
     else
         ns.UI:Toggle()
     end
 end
 
-function CompletionistQ_OnAddonCompartmentEnter(_, button)
-    GameTooltip:SetOwner(button, "ANCHOR_LEFT")
+--- Shows the launcher tooltip beside `owner`. `hint`: an extra instruction line (the minimap
+-- button's drag hint).
+function ns.LauncherTooltip(owner, hint)
+    GameTooltip:SetOwner(owner, "ANCHOR_LEFT")
     GameTooltip_SetTitle(GameTooltip, L.ADDON_TITLE)
     GameTooltip_AddNormalLine(GameTooltip, L.COMPARTMENT_READY:format(ns.QuestScanner:GetCount()))
     GameTooltip_AddInstructionLine(GameTooltip, L.COMPARTMENT_HINT)
+    if hint then GameTooltip_AddInstructionLine(GameTooltip, hint) end
     GameTooltip:Show()
+end
+
+-- Globals named in the TOC.
+function CompletionistQ_OnAddonCompartmentClick(_, buttonName)
+    ns.LauncherClick(buttonName)
+end
+
+function CompletionistQ_OnAddonCompartmentEnter(_, button)
+    ns.LauncherTooltip(button)
 end
 
 function CompletionistQ_OnAddonCompartmentLeave()

@@ -71,7 +71,8 @@ L.CHAT_ONLY_SKIPPED = "Only skipped stops are left. Press Recalculate to bring t
 L.CONFIG_IN_COMBAT = "Settings can't be opened during combat."
 L.CHAT_READY_HEADER = "Quests ready to turn in (%d):"
 L.CHAT_NONE_READY = "No quests are ready to turn in."
-L.HELP = "Commands: /cq (toggle window), /cq start, /cq stop, /cq skip, /cq recalc, /cq ready, /cq config, /cq report, /cq version"
+L.HELP = "Commands: /cq (toggle window), /cq start, /cq stop, /cq skip, /cq recalc, /cq ready, /cq config, /cq report, "
+    .. "/cq minimap (show or hide the minimap button), /cq version"
 
 -- Bug report window
 L.REPORT_TITLE = "Completionist Q report"
@@ -88,7 +89,15 @@ L.SETTING_ANNOUNCE_TIP = "Print one chat line when the route moves to a new stop
 L.SETTING_RESUME = "Resume route after reload"
 L.SETTING_RESUME_TIP = "If a route was running when you logged out or reloaded, start it again."
 L.SETTING_SCALE = "Window scale"
+L.SETTING_MINIMAP = "Show minimap button"
+L.SETTING_MINIMAP_TIP = "A round button on the minimap's edge: click toggles the window, right-click opens settings, drag moves it. "
+    .. "The entry in the minimap's addon drawer stays either way."
 
 -- Compartment tooltip
 L.COMPARTMENT_READY = "%d |4quest:quests; ready to turn in"
 L.COMPARTMENT_HINT = "|cff00ff00Click|r toggle window   |cff00ff00Right-click|r settings"
+
+-- Minimap button
+L.MINIMAP_DRAG_HINT = "|cff00ff00Drag|r move around the minimap"
+L.MINIMAP_SHOWN = "Minimap button shown."
+L.MINIMAP_HIDDEN = "Minimap button hidden. /cq minimap brings it back."

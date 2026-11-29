@@ -15,7 +15,8 @@ local STRING_METHODS = {
 -- Methods of optional third-party addons (called through their own globals).
 local EXTERNAL_METHODS = { AddWaypoint = true, RemoveWaypoint = true }
 -- Globals that belong to optional addons, not the client.
-local OPTIONAL_GLOBALS = { ShortestPathForever = true, TomTom = true }
+-- GetMinimapShape is the minimap-shape convention of minimap addons; the client never defines it.
+local OPTIONAL_GLOBALS = { ShortestPathForever = true, TomTom = true, GetMinimapShape = true }
 -- Methods the addon passes around as values rather than calling (frame.StartMoving).
 local METHODS_BY_REFERENCE = { "StartMoving", "StopMovingOrSizing" }
 -- Names the addon also defines on its own objects, but calls on client widgets too: never skip them.
