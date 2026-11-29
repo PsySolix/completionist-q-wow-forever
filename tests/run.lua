@@ -18,5 +18,6 @@ dofile("tests/test_routeplanner.lua")
 dofile("tests/test_flow.lua")
 dofile("tests/test_ui_smoke.lua")
 dofile("tests/test_api_manifest.lua")
+dofile("tests/test_toc.lua")
 
 if not T.report() then os.exit(1) end

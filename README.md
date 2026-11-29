@@ -149,6 +149,7 @@ The tests run outside the game against a small fake of the WoW API (`tests/wowmo
 - route quality is checked against brute force, plus determinism, multi-start and keep-the-order behaviour;
 - the flow is covered end to end: quest log → scanner → locator (including a fake QuestieDB) → planner → navigator → Shortest Path Forever / map pin, with combat retry, cleared guidance, resume after login, refused routes and event-order edge cases;
 - the UI smoke test builds every window with strict widgets: a misspelled widget method fails the test;
+- the tests load the addon in exactly the TOC's order, and a test fails if an addon file is missing from the TOC (or listed but absent), which the game would otherwise silently skip;
 - **every client function, event, template and table member name the addon uses must be listed in `tests/verified_api.lua`**, which is only written after each name has been found somewhere in Blizzard's own Forever UI source. Adding or misspelling an API call fails the tests until it is verified:
 
 ```

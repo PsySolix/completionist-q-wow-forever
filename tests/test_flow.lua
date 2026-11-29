@@ -2,18 +2,7 @@
 local T = require("tests.lib")
 local W = require("tests.wowmock")
 
-local FILES = {
-    "Locales/enUS.lua",
-    "Core/Init.lua",
-    "Data/TurnIns.lua",
-    "Modules/RoutePlanner.lua",
-    "Modules/QuestScanner.lua",
-    "Modules/QuestieSource.lua",
-    "Modules/TurnInLocator.lua",
-    "Modules/Waypoints.lua",
-    "Modules/Navigator.lua",
-    "Modules/Report.lua",
-}
+local FILES = W.addonFiles({ noUI = true })   -- exactly what the TOC loads, minus the UI files
 
 -- Two zones on continent 1 (1000x1000 yd each, side by side), one zone on continent 2.
 local function world()

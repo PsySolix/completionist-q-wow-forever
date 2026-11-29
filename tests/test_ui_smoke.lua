@@ -200,12 +200,7 @@ local function installUI()
     _G.C_Timer.NewTicker = function() return { Cancel = noop } end
 end
 
-local FILES = {
-    "Locales/enUS.lua", "Core/Init.lua", "Data/TurnIns.lua",
-    "Modules/RoutePlanner.lua", "Modules/QuestScanner.lua", "Modules/QuestieSource.lua",
-    "Modules/TurnInLocator.lua", "Modules/Waypoints.lua", "Modules/Navigator.lua", "Modules/Report.lua",
-    "UI/MainFrame.lua", "UI/ReportFrame.lua", "UI/Settings.lua",
-}
+local FILES = W.addonFiles()   -- exactly what the TOC loads
 
 local function setup()
     W.reset(); W.install()

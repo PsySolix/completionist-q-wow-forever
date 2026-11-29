@@ -11,12 +11,7 @@ local W = require("tests.wowmock")
 
 local OUT = "tools/screenshots/build/state.json"
 
-local FILES = {
-    "Locales/enUS.lua", "Core/Init.lua", "Data/TurnIns.lua",
-    "Modules/RoutePlanner.lua", "Modules/QuestScanner.lua", "Modules/QuestieSource.lua",
-    "Modules/TurnInLocator.lua", "Modules/Waypoints.lua", "Modules/Navigator.lua", "Modules/Report.lua",
-    "UI/MainFrame.lua", "UI/ReportFrame.lua", "UI/Settings.lua",
-}
+local FILES = W.addonFiles()   -- exactly what the TOC loads
 
 -------------------------------------------------------------------------------
 -- JSON (arrays are tables wrapped with A{})

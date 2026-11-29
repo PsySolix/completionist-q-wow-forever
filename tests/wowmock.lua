@@ -200,6 +200,16 @@ function M.reset()
     timers = {}
 end
 
+--- The files CompletionistQ.toc lists, in load order, so tests load exactly what the game loads.
+-- A file missing from the TOC (or listed in the wrong order) then fails here, not in the game.
+function M.addonFiles(opts)
+    local files = {}
+    for _, path in ipairs(dofile("tests/api_scan.lua").tocFiles("CompletionistQ.toc")) do
+        if not (opts and opts.noUI and path:find("^UI/")) then files[#files + 1] = path end
+    end
+    return files
+end
+
 --- Loads the addon's non-UI files into a fresh namespace, like the client does.
 function M.loadAddon(files)
     frames = {}
