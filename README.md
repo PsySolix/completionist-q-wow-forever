@@ -159,7 +159,7 @@ python3 tools/verify_api.py wow-ui-source       # needs lupa and ripgrep
 
 This is a typo and removal check: it proves the name exists in Blizzard's source, not that the object we call it on has it, nor that arguments and return values are right (those were read against the API documentation by hand). The limits are listed in `tools/verify_api.py`.
 
-Layout and feel still need the real client: see [docs/TESTING.md](docs/TESTING.md).
+Layout and feel still need the real client: see [docs/TESTING.md](docs/TESTING.md). Ideas for the next UI round are in [docs/UI_REVIEW.md](docs/UI_REVIEW.md).
 
 ```
 Core/Init.lua              namespace, events (error-isolated), coalescing, saved vars, slash, compartment
