@@ -14,10 +14,23 @@ local pairs, type, next = pairs, type, next
 local eventFrame = CreateFrame("Frame")
 local eventHandlers = {}   -- event -> array of functions
 
+-- One handler's error must not stop the ones after it (a failing scanner handler
+-- would otherwise keep the navigator from ever seeing QUEST_TURNED_IN). The error
+-- still reaches the player's error handler (BugSack, the default popup).
+local function report(err)
+    local handler = geterrorhandler and geterrorhandler()
+    if handler then handler(err) end
+end
+
+local function run(fn, ...)
+    local ok, err = pcall(fn, ...)
+    if not ok then report(err) end
+end
+
 eventFrame:SetScript("OnEvent", function(_, event, ...)
     local list = eventHandlers[event]
     if not list then return end
-    for i = 1, #list do list[i](event, ...) end
+    for i = 1, #list do run(list[i], event, ...) end
 end)
 
 function ns:RegisterEvent(event, fn)
@@ -42,21 +55,21 @@ end
 function ns:Fire(message, ...)
     local list = messageHandlers[message]
     if not list then return end
-    for i = 1, #list do list[i](...) end
+    for i = 1, #list do run(list[i], ...) end
 end
 
 --- Coalesces bursts of calls into one call `delay` seconds after the first.
 -- QUEST_LOG_UPDATE can fire many times per second; this keeps work to one pass.
 function ns.Coalesce(delay, fn)
     local pending = false
-    local function run()
+    local function fire()
         pending = false
         fn()
     end
     return function()
         if pending then return end
         pending = true
-        C_Timer.After(delay, run)
+        C_Timer.After(delay, fire)
     end
 end
 
@@ -71,7 +84,7 @@ ns.defaults = {
     resume = true,
     scale = 1,
     zonePenalty = 150,
-    point = nil,             -- { point, relativePoint, x, y }
+    pos = nil,               -- { x, y }: window TOPLEFT from the screen's bottom left, in UIParent units
 }
 
 ns.charDefaults = {
@@ -153,6 +166,13 @@ end
 
 function ns.IsEmpty(t) return next(t) == nil end
 
+--- This addon's version, as the TOC says ("dev" in an unpackaged checkout).
+function ns.GetVersion()
+    local v = C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON_NAME, "Version")
+    if not v or v == "" or v:find("@", 1, true) then return "dev" end
+    return v
+end
+
 -------------------------------------------------------------------------------
 -- Lifecycle
 -------------------------------------------------------------------------------
@@ -192,6 +212,10 @@ SlashCmdList.COMPLETIONISTQ = function(msg)
         ns.QuestScanner:PrintReady()
     elseif cmd == "config" or cmd == "settings" or cmd == "options" then
         ns.OpenSettings()
+    elseif cmd == "version" then
+        ns.Print("v%s", ns.GetVersion())
+    elseif cmd == "report" then
+        ns.UI:ShowReport()
     else
         ns.Print(L.HELP)
     end

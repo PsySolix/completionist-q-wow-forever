@@ -3,25 +3,33 @@
 -- route[] is ordered; skipped stops sit at the end, so the current stop is
 -- always route[1] unless it is skipped (then nothing is left to guide).
 -- Advancing is driven by QUEST_TURNED_IN, not by arrival.
+--
+-- Status: idle | guiding | lost | combat | refused | noprovider | skipped | done
 
 local _, ns = ...
 local L = ns.L
 
 local RoutePlanner, Scanner, Locator = ns.RoutePlanner, ns.QuestScanner, ns.TurnInLocator
-local InCombatLockdown, sqrt = InCombatLockdown, math.sqrt
+local InCombatLockdown, GetTime, sqrt = InCombatLockdown, GetTime, math.sqrt
 
-local MERGE_RADIUS = 8  -- yards: quests closer than this share a stop
+local MERGE_RADIUS = 8      -- yards: quests closer than this share a stop
+local RESUME_DELAY = 3      -- seconds after login before the first resume attempt
+local RESUME_TIMEOUT = 15   -- ...and how long to keep trying while quest data loads
 
 local Nav = {
     active = false,
     route = {},        -- ordered stops
     unlocated = {},    -- ready quests without a location
     skipped = {},      -- questID -> true
-    status = "idle",   -- idle | guiding | lost | combat | noprovider | done
+    status = "idle",
     provider = nil,
+    refusal = nil,     -- why the provider refused the route (status "refused")
     total = 0,         -- straight-line yards along the route (same continent only)
 }
 ns.Navigator = Nav
+
+-- Set while a route saved at logout is being resumed (see the end of this file).
+local resumeUntil
 
 --- Straight-line yards between two points, or nil across continents.
 local function distance(a, b)
@@ -31,11 +39,18 @@ local function distance(a, b)
 end
 Nav.Distance = distance
 
-local function stopTitle(stop)
+--- Sets a stop's display fields from its entries.
+--   title  first quest's title (plain text)
+--   extra  how many more quests are handed in here
+--   label  title plus the count, plain text, for other addons and chat
+local function refreshTitles(stop)
     local first = stop.entries[1]
-    local title = first.title or ("Quest " .. first.questID)
-    if #stop.entries > 1 then return L.MORE_QUESTS:format(title, #stop.entries - 1), title end
-    return title, title
+    local title = first.title
+    if not title or title == "" then title = L.QUEST_FALLBACK:format(first.questID) end
+    stop.key = first.questID
+    stop.title = title
+    stop.extra = #stop.entries - 1
+    stop.label = stop.extra > 0 and L.MORE_LABEL:format(title, stop.extra) or title
 end
 
 local function setStatus(status)
@@ -68,8 +83,7 @@ local function removeEntries(route, drop)
             if #stop.entries == 0 then
                 table.remove(route, i)
             else
-                stop.key = stop.entries[1].questID
-                stop.title, stop.shortTitle = stopTitle(stop)
+                refreshTitles(stop)
             end
         end
     end
@@ -80,9 +94,43 @@ end
 -- Planning
 -------------------------------------------------------------------------------
 
+--- Orders the previous route's surviving stops, as indices into `open`.
+-- A stop that merged several old ones takes the earliest position.
+local function previousOrder(prevPos, open)
+    local found = {}
+    for idx, stop in ipairs(open) do
+        local best
+        for _, e in ipairs(stop.entries) do
+            local p = prevPos[e.questID]
+            if p and (not best or p < best) then best = p end
+        end
+        if best then found[#found + 1] = { idx = idx, pos = best } end
+    end
+    if #found == 0 then return nil end
+    table.sort(found, function(a, b)
+        if a.pos ~= b.pos then return a.pos < b.pos end
+        return a.idx < b.idx
+    end)
+    local order = {}
+    for i, f in ipairs(found) do order[i] = f.idx end
+    return order
+end
+
 --- Rebuilds the route from the quest log.
 -- @param pinQuestID optional quest whose stop must come first
-function Nav:Plan(pinQuestID)
+-- @param keepOrder  keep the current order unless the new one is clearly better
+--                   (new stops slot in at their cheapest place). Used when the log
+--                   changes under a running route, so it never reshuffles under you.
+function Nav:Plan(pinQuestID, keepOrder)
+    local prevPos
+    if keepOrder then
+        prevPos = {}
+        for i, stop in ipairs(self.route) do
+            if stop.skipped then break end
+            for _, e in ipairs(stop.entries) do prevPos[e.questID] = i end
+        end
+    end
+
     local list = Scanner:Get()
     local entries, unlocated = {}, {}
 
@@ -109,8 +157,7 @@ function Nav:Plan(pinQuestID)
         local loc = stop.entries[1].loc
         stop.mapID, stop.mapX, stop.mapY, stop.zoneID = loc.mapID, loc.mapX, loc.mapY, loc.zoneID
         stop.source = loc.source
-        stop.title, stop.shortTitle = stopTitle(stop)
-        stop.key = stop.entries[1].questID
+        refreshTitles(stop)
         local allSkipped = true
         for _, e in ipairs(stop.entries) do
             if not self.skipped[e.questID] then allSkipped = false end
@@ -125,10 +172,14 @@ function Nav:Plan(pinQuestID)
     end
 
     local start = ns.GetPlayerPoint()
-    local order = RoutePlanner.Solve(open, start, {
-        zonePenalty = ns.db and ns.db.zonePenalty,
-        pinFirst = pinIndex,
-    })
+    local opts = { zonePenalty = ns.db and ns.db.zonePenalty, pinFirst = pinIndex }
+    local previous = prevPos and previousOrder(prevPos, open)
+    local order
+    if previous then
+        order = RoutePlanner.Refine(open, start, previous, opts)
+    else
+        order = RoutePlanner.Solve(open, start, opts)
+    end
 
     local route = {}
     local prev, total = start, 0
@@ -204,7 +255,15 @@ function Nav:Guide(force)
     if not self.active then return end
     local current = self:Current()
     if not current then
-        self:Finish()
+        if #self.route == 0 then
+            self:Finish()
+            return
+        end
+        -- Everything left is skipped: say so instead of claiming the route is done.
+        if self.provider then self.provider:Clear() end
+        self.shownSig, self.announced, self.pendingGuide = nil, nil, nil
+        if self.status ~= "skipped" then ns.Print(L.CHAT_ONLY_SKIPPED) end
+        setStatus("skipped")
         return
     end
 
@@ -223,17 +282,19 @@ function Nav:Guide(force)
     local sig = routeSignature(self.route)
     if not force and sig == self.shownSig and self.status == "guiding" then return end
 
-    local ok = provider:Show(self.route, 1)
-    if not ok and InCombatLockdown() then
-        self.pendingGuide = true
-        setStatus("combat")
-        return
-    end
-    self.pendingGuide = nil
+    local ok, reason = provider:Show(self.route, 1)
     if not ok then
-        setStatus("noprovider")
+        if InCombatLockdown() or reason == "combat" then
+            self.pendingGuide = true
+            setStatus("combat")
+        else
+            self.pendingGuide = nil
+            self.refusal = reason
+            setStatus("refused")
+        end
         return
     end
+    self.pendingGuide, self.refusal = nil, nil
     self.shownSig = sig
     setStatus("guiding")
 
@@ -244,7 +305,7 @@ function Nav:Guide(force)
     if not last or not d or d > MERGE_RADIUS then
         self.announced = current
         if ns.db.announce then
-            ns.Print(L.CHAT_NEXT, current.shortTitle, ns.GetMapName(current.mapID))
+            ns.Print(L.CHAT_NEXT, current.title, ns.GetMapName(current.mapID))
         end
     end
 end
@@ -261,25 +322,46 @@ function Nav:Finish()
     end
 end
 
-function Nav:SetActive(active)
+--- Sets whether a route is running. `persist` (default true) also records it for
+-- the next login; a failed resume must not erase the record.
+function Nav:SetActive(active, persist)
     self.active = active
-    if ns.charDB then ns.charDB.active = active end
+    if persist ~= false and ns.charDB then ns.charDB.active = active end
 end
 
 -------------------------------------------------------------------------------
 -- Player actions
 -------------------------------------------------------------------------------
 
+--- Clears the skip flags of the stop that hands in `questID`.
+local function unskipStopOf(questID)
+    for _, stop in ipairs(Nav.route) do
+        if stopHasQuest(stop, questID) then
+            for _, e in ipairs(stop.entries) do Nav.skipped[e.questID] = nil end
+            return
+        end
+    end
+    Nav.skipped[questID] = nil
+end
+
 --- Plans and starts guiding. Returns false when there is nothing to guide to.
--- @param pinQuestID optional quest whose stop goes first
-function Nav:Start(pinQuestID)
+-- @param pinQuestID optional quest whose stop goes first (a skipped stop is taken back)
+-- @param resuming   internal: this is the login resume, so a failure keeps the saved flag
+function Nav:Start(pinQuestID, resuming)
+    if not resuming then resumeUntil = nil end
     Scanner:Refresh()
     if not pinQuestID and self.status == "lost" and self.route[1] then
         pinQuestID = self.route[1].key   -- resume where guidance was lost
     end
+    if pinQuestID then unskipStopOf(pinQuestID) end
     self:Plan(pinQuestID)
+    if not self:Current() and #self.route > 0 then
+        -- Only skipped stops are left: starting means taking them back.
+        wipe(self.skipped)
+        self:Plan()
+    end
     if not self:Current() then
-        self:SetActive(false)
+        self:SetActive(false, not resuming)
         setStatus("idle")
         return false
     end
@@ -290,6 +372,7 @@ function Nav:Start(pinQuestID)
 end
 
 function Nav:Stop()
+    resumeUntil = nil
     self:SetActive(false)
     if self.provider then self.provider:Clear() end
     self.shownSig, self.announced, self.pendingGuide = nil, nil, nil
@@ -305,9 +388,9 @@ function Nav:Skip(stop)
     stop = stop or self:Current()
     if not stop or stop.skipped then return end
     for _, e in ipairs(stop.entries) do self.skipped[e.questID] = true end
-    -- Re-plan the rest; skipping another stop keeps the current one first.
+    -- Re-plan the rest without reshuffling it; skipping another stop keeps the current one first.
     local current = self:Current()
-    self:Plan(current and current ~= stop and current.key or nil)
+    self:Plan(current and current ~= stop and current.key or nil, true)
     self:Guide()
 end
 
@@ -355,7 +438,7 @@ ns:On("READY_CHANGED", function()
     if Nav.active then
         if ns.db.autoRecalc then
             local current = Nav:Current()
-            Nav:Plan(current and current.key)
+            Nav:Plan(current and current.key, true)
         else
             Nav:Prune()
         end
@@ -369,12 +452,37 @@ ns:RegisterEvent("PLAYER_REGEN_ENABLED", function()
     if Nav.pendingGuide then Nav:Guide(true) end
 end)
 
+-------------------------------------------------------------------------------
+-- Resume after login / reload
+-------------------------------------------------------------------------------
+-- The quest log and quest map data settle some time after login, so the first
+-- attempt may find nothing. Keep trying (on quest events, and once at the end)
+-- for RESUME_TIMEOUT seconds before giving up; the saved flag survives until then.
+
+local function attemptResume()
+    if not resumeUntil then return end
+    if Nav.active then
+        resumeUntil = nil
+        return
+    end
+    if Nav:Start(nil, true) then
+        resumeUntil = nil
+    elseif GetTime() >= resumeUntil then
+        resumeUntil = nil
+        ns.charDB.active = false   -- nothing left to resume
+    end
+end
+
+local retryResume = ns.Coalesce(0.5, attemptResume)
+local function onQuestData() if resumeUntil then retryResume() end end
+ns:RegisterEvent("QUEST_LOG_UPDATE", onQuestData)
+ns:RegisterEvent("QUEST_POI_UPDATE", onQuestData)
+
 ns:On("LOGIN", function()
     if ns.charDB.active and ns.db.resume then
-        -- The quest log and map data settle a moment after login.
-        C_Timer.After(3, function()
-            if ns.charDB.active then Nav:Start() end
-        end)
+        resumeUntil = GetTime() + RESUME_TIMEOUT
+        C_Timer.After(RESUME_DELAY, attemptResume)
+        C_Timer.After(RESUME_TIMEOUT + 0.5, attemptResume)
     else
         ns.charDB.active = false
     end

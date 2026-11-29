@@ -178,3 +178,106 @@ T.describe("RoutePlanner.GroupStops", function()
         T.eq(#stops[1].entries, 2)
     end)
 end)
+
+T.describe("RoutePlanner multi-start", function()
+    local function randomInstance(n)
+        local stops = {}
+        for i = 1, n do stops[i] = pt(rand() * 3000, rand() * 3000, rand() < 0.15 and 2 or 1, math.floor(rand() * 6)) end
+        return stops, pt(rand() * 3000, rand() * 3000, 1, 1)
+    end
+
+    T.it("is deterministic: the same input always gives the same route", function()
+        local stops, start = randomInstance(18)
+        local a = RP.Solve(stops, start)
+        local b = RP.Solve(stops, start)
+        T.same(a, b)
+    end)
+
+    T.it("never does worse than a single start, and improves some instances", function()
+        local totalGain = 0
+        for _ = 1, 40 do
+            local stops, start = randomInstance(8 + math.floor(rand() * 20))
+            local _, single = RP.Solve(stops, start, { restarts = 0 })
+            local order, multi = RP.Solve(stops, start)
+            T.truthy(multi <= single + 1e-6, ("multi %.2f vs single %.2f"):format(multi, single))
+            T.truthy(isPermutation(order, #stops))
+            totalGain = totalGain + (single - multi)
+        end
+        T.truthy(totalGain > 0, "restarts found at least one better route")
+    end)
+
+    T.it("stays close to optimal on small instances", function()
+        local sum, count = 0, 0
+        for _ = 1, 60 do
+            local n = 5 + math.floor(rand() * 4)
+            local stops, start = randomInstance(n)
+            local _, cost = RP.Solve(stops, start)
+            sum = sum + cost / bruteForce(stops, start)
+            count = count + 1
+        end
+        T.truthy(sum / count <= 1.005, ("mean ratio to optimum %.4f"):format(sum / count))
+    end)
+
+    T.it("restart count shrinks on long routes so planning stays cheap", function()
+        local stops, start = randomInstance(40)
+        local t0 = os.clock()
+        for _ = 1, 10 do RP.Solve(stops, start) end
+        local per = (os.clock() - t0) / 10
+        T.truthy(per < 0.04, ("%.1f ms per solve at 40 stops"):format(per * 1000))
+    end)
+end)
+
+T.describe("RoutePlanner.Refine (keep the order unless clearly better)", function()
+    -- A(1000,0) B(1000,100) C(2000,300), start at the origin: A,B,C costs 2119.8.
+    local function trio()
+        return { pt(1000, 0), pt(1000, 100), pt(2000, 300) }, pt(0, 0)
+    end
+
+    T.it("keeps the previous order when the better one saves very little", function()
+        local stops, start = trio()
+        local order, cost, kept = RP.Refine(stops, start, { 2, 1, 3 })   -- B,A,C costs ~2149
+        T.eq(kept, true)
+        T.same(order, { 2, 1, 3 })
+        T.near(cost, RP.PathCost(stops, start, { 2, 1, 3 }), 1e-6)
+    end)
+
+    T.it("switches when the new order is much better", function()
+        local stops, start = trio()
+        local order, _, kept = RP.Refine(stops, start, { 3, 1, 2 })      -- C first: ~3166
+        T.eq(kept, false)
+        T.same(order, { 1, 2, 3 })
+    end)
+
+    T.it("slots a new stop into the kept order without reordering the rest", function()
+        local stops, start = trio()
+        stops[4] = pt(1500, 20)                                           -- new, between B and C
+        local order, _, kept = RP.Refine(stops, start, { 2, 1, 3 })
+        T.eq(kept, true)
+        local rest = {}
+        for _, i in ipairs(order) do if i ~= 4 then rest[#rest + 1] = i end end
+        T.same(rest, { 2, 1, 3 })
+        T.truthy(isPermutation(order, 4))
+    end)
+
+    T.it("ignores stale indices and works without a start point", function()
+        local stops = trio()
+        local order = RP.Refine(stops, nil, { 9, 2, 1, 3, 2 })
+        T.truthy(isPermutation(order, 3))
+    end)
+
+    T.it("keeps a pinned stop first whether or not the old order is kept", function()
+        local stops, start = trio()
+        local order = RP.Refine(stops, start, { 1, 2, 3 }, { pinFirst = 3 })
+        T.eq(order[1], 3)
+        T.truthy(isPermutation(order, 3))
+        order = RP.Refine(stops, start, { 3, 1, 2 }, { pinFirst = 2 })
+        T.eq(order[1], 2)
+    end)
+
+    T.it("with no previous order it is just Solve", function()
+        local stops, start = trio()
+        local a = RP.Solve(stops, start)
+        local b, _, kept = RP.Refine(stops, start, nil)
+        T.same(a, b); T.eq(kept, false)
+    end)
+end)

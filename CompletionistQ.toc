@@ -10,7 +10,7 @@
 ## AddonCompartmentFuncOnLeave: CompletionistQ_OnAddonCompartmentLeave
 ## SavedVariables: CompletionistQDB
 ## SavedVariablesPerCharacter: CompletionistQCharDB
-## OptionalDeps: ShortestPathForever, TomTom
+## OptionalDeps: ShortestPathForever, TomTom, QuestieDB
 ## X-License: GPL-3.0-or-later
 ## X-Website: https://github.com/PsySolix/completionist-q-wow-forever
 
@@ -21,9 +21,12 @@ Data\TurnIns.lua
 
 Modules\RoutePlanner.lua
 Modules\QuestScanner.lua
+Modules\QuestieSource.lua
 Modules\TurnInLocator.lua
 Modules\Waypoints.lua
 Modules\Navigator.lua
+Modules\Report.lua
 
 UI\MainFrame.lua
+UI\ReportFrame.lua
 UI\Settings.lua

@@ -17,6 +17,7 @@ local Nav = ns.Navigator
 
 local WIDTH, HEIGHT = 340, 440
 local ROW_HEIGHT = 40
+local INSET_LEFT = 9      -- Blizzard moves the inset to x=9 when ButtonFrameTemplate hides its portrait
 local INSET_RIGHT = 6     -- inset's right edge, from the frame's right
 local LIST_GUTTER = 20    -- room for the scroll bar, right of the rows
 local TOOLTIP_GAP = 4
@@ -33,11 +34,11 @@ local function zoneLine(stop, liveDistance)
     local zone = ns.GetMapName(stop.zoneID or stop.mapID)
     local dist = liveDistance or stop.leg
     if stop.skipped then
-        return L.SKIPPED .. "  ·  " .. zone
+        return L.JOIN:format(L.SKIPPED, zone)
     elseif dist then
-        return zone .. "  ·  " .. ns.FormatDistance(dist)
+        return L.JOIN:format(zone, ns.FormatDistance(dist))
     elseif Nav.start and stop.continent ~= Nav.start.continent then
-        return zone .. "  ·  " .. L.OTHER_CONTINENT
+        return L.JOIN:format(zone, L.OTHER_CONTINENT)
     end
     return zone
 end
@@ -51,7 +52,8 @@ local function difficultyColor(level)
 end
 
 local SOURCE_TEXT = {
-    poi = L.SOURCE_POI, db = L.SOURCE_DB, start = L.SOURCE_START, waypoint = L.SOURCE_WAYPOINT,
+    poi = L.SOURCE_POI, questiedb = L.SOURCE_QDB, db = L.SOURCE_DB, start = L.SOURCE_START,
+    waypoint = L.SOURCE_WAYPOINT,
 }
 
 -------------------------------------------------------------------------------
@@ -88,7 +90,7 @@ end
 local function OpenMenu(row)
     local stop = row.data.stop
     MenuUtil.CreateContextMenu(row, function(_, root)
-        root:CreateTitle(stop.shortTitle)
+        root:CreateTitle(stop.title)
         if stop ~= Nav:Current() then
             root:CreateButton(L.MENU_GO_NEXT, function() Nav:GoNext(stop) end)
         end
@@ -146,15 +148,20 @@ local function Row_Build(row)
         row.Icon:SetTexture("Interface\\GossipFrame\\ActiveQuestIcon")
     end
 
+    -- "+N more" sits at the right, so a long title truncates before the count does.
+    row.More = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    row.More:SetPoint("TOPRIGHT", -8, -9)
+    row.More:SetJustifyH("RIGHT")
+
     row.Title = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     row.Title:SetPoint("TOPLEFT", 36, -7)
-    row.Title:SetPoint("RIGHT", -8, 0)
+    row.Title:SetPoint("TOPRIGHT", row.More, "TOPLEFT", -6, 0)
     row.Title:SetJustifyH("LEFT")
     row.Title:SetWordWrap(false)
 
     row.Sub = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     row.Sub:SetPoint("TOPLEFT", row.Title, "BOTTOMLEFT", 0, -3)
-    row.Sub:SetPoint("RIGHT", -8, 0)
+    row.Sub:SetPoint("TOPRIGHT", row, "TOPRIGHT", -8, -24)
     row.Sub:SetJustifyH("LEFT")
     row.Sub:SetWordWrap(false)
 
@@ -175,6 +182,7 @@ local function Row_Init(row, data)
         row.Index:SetTextColor(GRAY_FONT_COLOR:GetRGB())
         row.Title:SetText(data.quest.title or "?")
         row.Title:SetTextColor(GRAY_FONT_COLOR:GetRGB())
+        row.More:SetText("")
         row.Sub:SetText(L.UNLOCATED_HEADER)
         row:SetAlpha(1)
         return
@@ -189,6 +197,7 @@ local function Row_Init(row, data)
     row.Index:SetText(stop.skipped and "–" or data.index)
     row.Index:SetTextColor((stop.skipped and GRAY_FONT_COLOR or NORMAL_FONT_COLOR):GetRGB())
     row.Title:SetText(stop.title)
+    row.More:SetText(stop.extra > 0 and L.MORE_COUNT:format(stop.extra) or "")
     row.Title:SetTextColor((isCurrent and NORMAL_FONT_COLOR or HIGHLIGHT_FONT_COLOR):GetRGB())
     row.Sub:SetText(zoneLine(stop))
     row:SetAlpha(stop.skipped and 0.55 or 1)
@@ -198,16 +207,22 @@ end
 -- Frame
 -------------------------------------------------------------------------------
 
+-- The window's TOPLEFT in UIParent units, measured from the screen's bottom left. Saved
+-- this way rather than as anchor offsets (which scale with the frame) so a scale change
+-- keeps the window where it was. Nothing happens before the frame has a position.
 local function savePosition()
-    local point, _, relativePoint, x, y = frame:GetPoint()
-    ns.db.point = { point, relativePoint, x, y }
+    local left, top = frame:GetLeft(), frame:GetTop()
+    if not left or not top then return end
+    local scale = frame:GetScale()
+    ns.db.pos = { x = left * scale, y = top * scale }
 end
 
 local function restorePosition()
     frame:ClearAllPoints()
-    local p = ns.db.point
-    if p then
-        frame:SetPoint(p[1], UIParent, p[2], p[3], p[4])
+    local pos = ns.db.pos
+    if type(pos) == "table" and type(pos.x) == "number" and type(pos.y) == "number" then
+        local scale = frame:GetScale()
+        frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", pos.x / scale, pos.y / scale)
     else
         frame:SetPoint("RIGHT", UIParent, "RIGHT", -120, 40)
     end
@@ -265,7 +280,7 @@ local function create()
     frame.Status:SetWordWrap(false)
 
     frame.Inset:ClearAllPoints()
-    frame.Inset:SetPoint("TOPLEFT", 4, -66)
+    frame.Inset:SetPoint("TOPLEFT", INSET_LEFT, -66)
     frame.Inset:SetPoint("BOTTOMRIGHT", -INSET_RIGHT, 30)
 
     -- List
@@ -320,7 +335,7 @@ local function create()
         UI:UpdateTicker()
     end)
 
-    UI:ApplyScale()
+    frame:SetScale(ns.db.scale or 1)
     restorePosition()
 end
 
@@ -334,9 +349,15 @@ local function statusText()
     if s == "lost" then return "|cffff8040" .. L.STATUS_LOST .. "|r" end
     if s == "combat" then return L.STATUS_COMBAT end
     if s == "noprovider" then return "|cffff4040" .. L.STATUS_NO_PROVIDER .. "|r" end
+    if s == "skipped" then return "|cffff8040" .. L.STATUS_ALL_SKIPPED .. "|r" end
+    if s == "refused" then
+        local text = L.STATUS_REFUSED:format(Nav.provider and Nav.provider.label or "?")
+        text = text .. " " .. (Nav.refusal and L.STATUS_REFUSED_WHY:format(tostring(Nav.refusal)) or L.STATUS_REFUSED_HINT)
+        return "|cffff4040" .. text .. "|r"
+    end
     if s == "done" and #Nav.route == 0 then return L.ROUTE_DONE end
     local p = ns.Waypoints:Get()
-    return p and (L.STATUS_IDLE .. "  ·  " .. p.label) or L.STATUS_NO_PROVIDER
+    return p and L.JOIN:format(L.STATUS_IDLE, p.label) or L.STATUS_NO_PROVIDER
 end
 
 function UI:Refresh()
@@ -354,8 +375,14 @@ function UI:Refresh()
 
     local n, quests = Nav:Counts()
     if n == 0 then
-        -- Nothing at all: the empty state says it; keep the header quiet.
-        frame.Summary:SetText((#Nav.route > 0 or #Nav.unlocated > 0) and L.SUMMARY:format(0, 0) or "")
+        -- Only skipped stops left, or only unlocated quests, or nothing at all (the empty state says it).
+        if #Nav.route > 0 then
+            frame.Summary:SetText(L.SUMMARY_SKIPPED:format(#Nav.route))
+        elseif #Nav.unlocated > 0 then
+            frame.Summary:SetText(L.SUMMARY:format(0, 0))
+        else
+            frame.Summary:SetText("")
+        end
     elseif Nav.total > 0 then
         frame.Summary:SetText(L.SUMMARY_DIST:format(n, quests, ns.FormatDistance(Nav.total)))
     else
@@ -364,7 +391,7 @@ function UI:Refresh()
     frame.Status:SetText(statusText())
 
     frame.StartButton:SetText(Nav.active and L.STOP or L.START)
-    frame.StartButton:SetEnabled(Nav.active or n > 0)
+    frame.StartButton:SetEnabled(Nav.active or #Nav.route > 0)
     frame.SkipButton:SetEnabled(Nav.active and Nav:Current() ~= nil)
     frame.RecalcButton:SetEnabled(#Nav.route > 0 or #Nav.unlocated > 0)
 
@@ -395,7 +422,10 @@ function UI:UpdateTicker()
 end
 
 function UI:ApplyScale()
-    if frame then frame:SetScale(ns.db.scale or 1) end
+    if not frame then return end
+    savePosition()   -- keep the window's top-left where it is while the scale changes
+    frame:SetScale(ns.db.scale or 1)
+    restorePosition()
 end
 
 function UI:IsShown()

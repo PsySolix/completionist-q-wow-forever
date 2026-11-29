@@ -51,8 +51,21 @@ Have at least 3 completed quests in the log, ideally in two zones, two of them a
 
 ## 6. Reload and resume
 
-- [ ] With a route running, `/reload`: after about 3 s it resumes ("Resume route after reload" setting on).
+- [ ] With a route running, `/reload`: within a few seconds it resumes ("Resume route after reload" setting on). Try it also right after a fresh login, where the quest log loads slowly: it should still resume (it retries for 15 seconds).
 - [ ] With the setting off, it does not resume.
+- [ ] Turn in everything, `/reload`: nothing resumes and nothing is printed.
+
+## 6b. Re-planning, skipping, errors
+
+- [ ] Mid-route, complete one more quest: it is slotted into the list, and the order of the other stops does not change (unless the new order is much shorter).
+- [ ] Skip the only stop: the status says only skipped stops are left (not "All turn-ins done"). Press Start: the stop comes back.
+- [ ] Right-click a stop → Skip, then (route stopped) click the dimmed row: it starts at that stop.
+- [ ] In Shortest Path Forever, switch Journeys off and Start: the status says it did not accept the route, with a hint.
+- [ ] Start a route in combat with the built-in pin as the method: nothing is placed until combat ends. Stop in combat: the pin is removed afterwards.
+- [ ] `/cq version` prints the version; `/cq report` opens a box with the report selected. Ctrl+C then paste into a text editor: check it has no character name.
+- [ ] Change the window scale in settings: the window's top-left corner stays put.
+- [ ] Install QuestieDB (and Questie), then complete a quest whose turn-in marker is missing on the map: `/cq ready` shows `[questiedb]` for it, with the right NPC.
+- [ ] Any Lua error at all (BugSack or the red popup) is a bug: copy it.
 
 ## 7. Performance
 

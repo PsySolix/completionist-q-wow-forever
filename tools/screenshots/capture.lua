@@ -13,9 +13,9 @@ local OUT = "tools/screenshots/build/state.json"
 
 local FILES = {
     "Locales/enUS.lua", "Core/Init.lua", "Data/TurnIns.lua",
-    "Modules/RoutePlanner.lua", "Modules/QuestScanner.lua", "Modules/TurnInLocator.lua",
-    "Modules/Waypoints.lua", "Modules/Navigator.lua",
-    "UI/MainFrame.lua", "UI/Settings.lua",
+    "Modules/RoutePlanner.lua", "Modules/QuestScanner.lua", "Modules/QuestieSource.lua",
+    "Modules/TurnInLocator.lua", "Modules/Waypoints.lua", "Modules/Navigator.lua", "Modules/Report.lua",
+    "UI/MainFrame.lua", "UI/ReportFrame.lua", "UI/Settings.lua",
 }
 
 -------------------------------------------------------------------------------
@@ -108,6 +108,8 @@ local function region(kind, template)
     r.SetSize = function(self, w, h) rawset(self, "w", w); rawset(self, "h", h) end
     r.SetWidth = function(self, w) rawset(self, "w", w) end
     r.SetHeight = function(self, h) rawset(self, "h", h) end
+    r.GetWidth = function(self) return rawget(self, "w") or 200 end
+    r.GetScale = function() return 1 end
     r.SetAtlas = function(self, a) rawset(self, "atlas", a) end
     r.SetTexture = function(self, t) rawset(self, "texture", t) end
     return r
@@ -140,6 +142,10 @@ local function frameWidget(kind, name, template)
     f.SetEnabled = function(self, v) rawset(self, "enabled", not not v) end
     f.CreateFontString = function(_, _, _, tmpl) return region("FontString", tmpl) end
     f.CreateTexture = function() return region("Texture") end
+    if template == "InputScrollFrameTemplate" then
+        rawset(f, "EditBox", frameWidget("EditBox"))
+        rawset(f, "CharCount", frameWidget("FontString"))
+    end
     if template == "ButtonFrameTemplate" then
         rawset(f, "Inset", frameWidget("Frame", nil, "InsetFrameTemplate"))
         f.SetTitle = function(self, t) rawset(self, "title", t) end
@@ -393,6 +399,7 @@ local function snapshotWindow()
             iconVisible = row.Icon:IsShown(),
             currentVisible = row.Current:IsShown(),
             title = row.Title:GetText(),
+            more = row.More:GetText() or "",
             titleColor = rgb(row.Title.color or COLORS.HIGHLIGHT),
             sub = row.Sub:GetText(),
             alpha = row.alpha,
@@ -444,7 +451,10 @@ local function layout()
         row = {
             indexLeft = row.Index.points.LEFT.x, indexW = row.Index.w, iconSize = row.Icon.w,
             titleLeft = row.Title.points.TOPLEFT.x, titleTop = row.Title.points.TOPLEFT.y,
-            subGap = -row.Sub.points.TOPLEFT.y, right = row.Title.points.RIGHT.x,
+            subGap = -row.Sub.points.TOPLEFT.y,
+            right = row.Sub.points.TOPRIGHT.x,                 -- row's right padding for the sub line
+            moreTop = row.More.points.TOPRIGHT.y, moreRight = row.More.points.TOPRIGHT.x,
+            moreGap = -row.Title.points.TOPRIGHT.x,            -- gap between the title and the "+N more" text
         },
         buttons = {
             left = b.points.BOTTOMLEFT.x, bottom = b.points.BOTTOMLEFT.y,
@@ -541,6 +551,48 @@ do
     state.scenes["window-lost"] = {
         caption = "Guidance was cleared in Shortest Path Forever: the route is kept and Start resumes it.",
         window = snapshotWindow(),
+    }
+end
+
+-- Every remaining stop skipped.
+do
+    local ns = setup()
+    ns.UI:Show()
+    ns.Navigator:Start()
+    while ns.Navigator:Current() do ns.Navigator:Skip() end
+    emptyTexts(ns)
+    state.scenes["window-skipped"] = {
+        caption = "Everything left is skipped: the window says so, and Recalculate (or Start) brings the stops back.",
+        window = snapshotWindow(),
+    }
+end
+
+-- Shortest Path Forever refuses the route.
+do
+    local ns = setup()
+    ns.UI:Show()
+    spf.NavigateRoute = function() return false end
+    ns.Navigator:Start()
+    emptyTexts(ns)
+    state.scenes["window-refused"] = {
+        caption = "Shortest Path Forever did not accept the route (for example, Journeys are switched off in its settings).",
+        window = snapshotWindow(),
+    }
+end
+
+-- /cq report: the bug-report window.
+do
+    local ns = setup()
+    ns.Navigator:Start()
+    ns.UI:ShowReport()
+    local f = _G.CompletionistQReportFrame
+    assert(f and f:IsShown(), "report window not shown")
+    state.scenes["report"] = {
+        caption = "/cq report: a selectable snapshot to paste into a bug report. No character name.",
+        report = {
+            title = f.title, hint = f.Hint:GetText(), text = f.Box:GetText(),
+            width = f.w, height = f.h,
+        },
     }
 end
 

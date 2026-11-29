@@ -1,0 +1,21 @@
+# Checks that every client function, event and template the addon uses still exists in
+# Blizzard's WoW Forever UI source. Runs weekly and on demand: Blizzard changes the
+# Forever branch, and the tests only know the version the manifest was written against.
+name: Verify client API
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 6 * * 1"
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ripgrep
+      - run: pip install lupa
+      - name: Fetch Blizzard's Forever UI source
+        run: git clone --depth 1 --branch forever https://github.com/Gethe/wow-ui-source.git wow-ui-source
+      - name: Verify every name the addon uses
+        run: python3 tools/verify_api.py wow-ui-source

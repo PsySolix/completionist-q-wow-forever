@@ -1,14 +1,16 @@
 -- TurnInLocator: questID -> turn-in location.
 --
 -- Order of preference (live client first; Forever may differ from Classic data):
---   1. "poi"      the quest's turn-in POI from C_QuestLog.GetQuestsOnMap
---   2. "db"       bundled table generated from QuestieDB (Data/TurnIns.lua)
---   3. "start"    the quest-start pin (many quests start and end at one NPC)
---   4. "waypoint" C_QuestLog.GetNextWaypoint (may still describe the last objective)
+--   1. "poi"       the quest's turn-in POI from C_QuestLog.GetQuestsOnMap
+--   2. "questiedb" QuestieDB read at runtime when it is installed (Modules/QuestieSource.lua)
+--   3. "db"        small bundled table (Data/TurnIns.lua; empty unless hand-checked rows are added)
+--   4. "start"     the quest-start pin (many quests start and end at one NPC)
+--   5. "waypoint"  C_QuestLog.GetNextWaypoint (may still describe the last objective)
 -- This mirrors what Shortest Path Forever found works on the Forever client.
 --
--- Strong results (poi, db) are cached until the quest leaves the log. Weak
--- results and misses are re-checked at most every MISS_RETRY seconds.
+-- Strong results (poi, questiedb, db) are cached until the quest leaves the log or
+-- the game says its POIs changed (QUEST_POI_UPDATE). Weak results and misses are
+-- re-checked at most every MISS_RETRY seconds.
 
 local _, ns = ...
 
@@ -65,7 +67,8 @@ local function fromPOI(questID)
     local sx, sy
     for i = 1, #pois do
         local poi = pois[i]
-        if poi.questID == questID and validPoint(mapID, poi.x, poi.y) then
+        -- Blizzard's own provider skips map-indicator quests; their pins are not turn-ins.
+        if poi.questID == questID and not poi.isMapIndicatorQuest and validPoint(mapID, poi.x, poi.y) then
             if not poi.isQuestStart then
                 return mapID, poi.x, poi.y, "poi"
             end
@@ -91,10 +94,17 @@ local function fromWaypoint(questID)
     if validPoint(mapID, x, y) then return mapID, x, y, "waypoint" end
 end
 
+local function fromQuestie(questID)
+    local qMap, qx, qy, qFinisher = ns.QuestieSource:Locate(questID)
+    if qMap and validPoint(qMap, qx, qy) then return qMap, qx, qy, "questiedb", qFinisher end
+end
+
 local function resolve(questID)
     local mapID, x, y, source, finisherID = fromPOI(questID)
     if source ~= "poi" then
-        local dMap, dx, dy, dSource, dFinisher = fromDB(questID)
+        -- Better than a quest-start pin or a stale waypoint: where the data says it is handed in.
+        local dMap, dx, dy, dSource, dFinisher = fromQuestie(questID)
+        if not dMap then dMap, dx, dy, dSource, dFinisher = fromDB(questID) end
         if dMap then
             mapID, x, y, source, finisherID = dMap, dx, dy, dSource, dFinisher
         end
@@ -137,7 +147,7 @@ function Locator:Locate(questID)
         finisherID = finisherID,
     }
     -- A waypoint or start pin may improve once map data loads: re-check later.
-    if source ~= "poi" and source ~= "db" then
+    if source ~= "poi" and source ~= "db" and source ~= "questiedb" then
         loc.expires = now + MISS_RETRY
     end
     self.cache[questID] = loc
@@ -152,5 +162,12 @@ end
 local function forget(_, questID) Locator:Forget(questID) end
 ns:RegisterEvent("QUEST_REMOVED", forget)
 ns:RegisterEvent("QUEST_TURNED_IN", forget)
--- Phasing or map data loading can change POIs.
-ns:RegisterEvent("ZONE_CHANGED_NEW_AREA", function() wipe(Locator.misses) end)
+-- Phasing, moving NPCs and map data loading change POIs: Blizzard's own provider
+-- refreshes on QUEST_POI_UPDATE, so cached answers are dropped here too. The route
+-- keeps what it has until the next plan asks again.
+local function invalidate()
+    wipe(Locator.cache)
+    wipe(Locator.misses)
+end
+ns:RegisterEvent("QUEST_POI_UPDATE", invalidate)
+ns:RegisterEvent("ZONE_CHANGED_NEW_AREA", invalidate)

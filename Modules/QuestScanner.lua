@@ -15,10 +15,13 @@ local Scanner = {
     byID = {},        -- questID -> entry
     signature = "",
     dirty = true,
+    turnedIn = {},    -- questID -> true between QUEST_TURNED_IN and the quest leaving the log
 }
 ns.QuestScanner = Scanner
 
 local scratchIDs = {}
+local scratchParts = {}
+local scratchPresent = {}
 
 local function isReady(questID)
     local ready = C_QuestLog.ReadyForTurnIn and C_QuestLog.ReadyForTurnIn(questID)
@@ -28,34 +31,55 @@ local function isReady(questID)
     return true
 end
 
---- Rescans the log. Returns true when the ready set changed.
+--- Rescans the log. Returns true when the ready set (or a ready quest's title) changed.
 function Scanner:Scan()
     self.dirty = false
     wipe(scratchIDs)
+    wipe(scratchPresent)
     local n = C_QuestLog.GetNumQuestLogEntries() or 0
     for i = 1, n do
         -- GetQuestIDForLogIndex avoids building an info table for every entry;
         -- headers report 0/nil. Only ready quests pay for GetInfo.
         local questID = C_QuestLog.GetQuestIDForLogIndex(i)
-        if questID and questID > 0 and isReady(questID) then
-            local info = C_QuestLog.GetInfo(i)
-            -- Auto-complete quests finish from the quest tracker; no NPC visit needed.
-            if info and not info.isHeader and not info.isHidden and not info.isAutoComplete then
-                scratchIDs[#scratchIDs + 1] = questID
-                local entry = self.byID[questID]
-                if not entry then
-                    entry = { questID = questID }
+        if questID and questID > 0 then
+            scratchPresent[questID] = true
+            -- QUEST_TURNED_IN can arrive while the quest is still listed as complete.
+            if not self.turnedIn[questID] and isReady(questID) then
+                local info = C_QuestLog.GetInfo(i)
+                -- Auto-complete quests finish from the quest tracker; no NPC visit needed.
+                if info and not info.isHeader and not info.isHidden and not info.isAutoComplete then
+                    scratchIDs[#scratchIDs + 1] = questID
+                    local entry = self.byID[questID]
+                    if not entry then
+                        entry = { questID = questID }
+                    end
+                    local title = info.title
+                    if not title or title == "" then
+                        -- Quest data may not be loaded yet; the API can still know the name.
+                        title = C_QuestLog.GetTitleForQuestID and C_QuestLog.GetTitleForQuestID(questID)
+                        if title == "" then title = nil end
+                    end
+                    entry.title = title
+                    entry.level = info.level
+                    entry.seen = true
+                    self.byID[questID] = entry
                 end
-                entry.title = info.title
-                entry.level = info.level
-                entry.seen = true
-                self.byID[questID] = entry
             end
         end
     end
+    -- A handed-in quest is forgotten once it has left the log.
+    for id in pairs(self.turnedIn) do
+        if not scratchPresent[id] then self.turnedIn[id] = nil end
+    end
 
     tsort(scratchIDs)
-    local sig = tconcat(scratchIDs, ",")
+    -- The signature covers the title too, so a name that loads late refreshes the route.
+    wipe(scratchParts)
+    for k = 1, #scratchIDs do
+        local id = scratchIDs[k]
+        scratchParts[k] = id .. ":" .. (self.byID[id].title or "")
+    end
+    local sig = tconcat(scratchParts, "\n")
     if sig == self.signature then
         for _, e in pairs(self.byID) do e.seen = nil end
         return false
@@ -119,13 +143,23 @@ end)
 
 local function markDirty()
     Scanner.dirty = true
-    refresh()
+    -- Nobody is looking: just remember the log changed; the next open/Start rescans.
+    if Scanner:IsWanted() then refresh() end
 end
 
 ns:RegisterEvent("QUEST_LOG_UPDATE", markDirty)
-ns:RegisterEvent("QUEST_ACCEPTED", markDirty)
+ns:RegisterEvent("QUEST_ACCEPTED", function(_, a, b)
+    -- A repeatable quest accepted again is a new instance. Payload is (questID), or
+    -- (questLogIndex, questID) on older clients.
+    local questID = b or a
+    if questID then Scanner.turnedIn[questID] = nil end
+    markDirty()
+end)
 ns:RegisterEvent("QUEST_REMOVED", markDirty)
-ns:RegisterEvent("QUEST_TURNED_IN", markDirty)
+ns:RegisterEvent("QUEST_TURNED_IN", function(_, questID)
+    if questID then Scanner.turnedIn[questID] = true end
+    markDirty()
+end)
 ns:RegisterEvent("UNIT_QUEST_LOG_CHANGED", function(_, unit)
     if unit == "player" then markDirty() end
 end)

@@ -17,6 +17,10 @@ M.questMap = {}         -- questID -> uiMapID
 M.waypoints = {}        -- questID -> { mapID, x, y }
 M.inCombat = false
 M.userWaypoint = nil
+M.faction = "Alliance"
+M.errors = {}           -- errors routed to the error handler while swallowErrors is set
+M.swallowErrors = false -- false: the error handler rethrows, so a failing handler fails the test
+M.addons = {}           -- addon name -> { loaded = bool, version = string }
 
 local function vec(x, y)
     return {
@@ -37,6 +41,22 @@ function M.install()
     _G.SlashCmdList = {}
     _G.Enum = { UIMapType = { Cosmic = 0, World = 1, Continent = 2, Zone = 3, Dungeon = 4, Micro = 5 } }
     _G.DEFAULT_CHAT_FRAME = { AddMessage = function(_, msg) M.chat[#M.chat + 1] = msg end }
+    _G.geterrorhandler = function()
+        return function(err)
+            if M.swallowErrors then M.errors[#M.errors + 1] = err else error(err, 0) end
+        end
+    end
+    _G.GetBuildInfo = function() return "1.60.1", "71139", "Nov 1 2026", 16001 end
+    _G.GetLocale = function() return "enUS" end
+    _G.UnitFactionGroup = function() return M.faction end
+    _G.C_AddOns = {
+        IsAddOnLoaded = function(name) local a = M.addons[name]; return a and a.loaded or false end,
+        GetAddOnMetadata = function(name, field)
+            local a = M.addons[name]
+            if name == "CompletionistQ" and field == "Version" then return a and a.version or "@project-version@" end
+            return a and a[field] or nil
+        end,
+    }
 
     _G.CreateFrame = function()
         local f = { events = {}, scripts = {} }
@@ -115,6 +135,9 @@ function M.install()
             return false
         end,
         GetQuestsOnMap = function(mapID) return M.pois[mapID] end,
+        GetTitleForQuestID = function(id)
+            for _, e in ipairs(M.log) do if e.questID == id then return e.apiTitle end end
+        end,
         GetNextWaypoint = function(id)
             local w = M.waypoints[id]
             if w then return w.mapID, w.x, w.y end
@@ -142,6 +165,7 @@ end
 function M.reset()
     M.chat, M.log, M.pois, M.questMap, M.waypoints = {}, {}, {}, {}, {}
     M.player, M.userWaypoint, M.inCombat = nil, nil, false
+    M.faction, M.errors, M.swallowErrors, M.addons = "Alliance", {}, false, {}
     timers = {}
 end
 

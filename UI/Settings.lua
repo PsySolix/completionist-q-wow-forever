@@ -23,7 +23,7 @@ local function register()
         for _, key in ipairs(ns.Waypoints.order) do
             local p = ns.Waypoints.providers[key]
             local label = p.label
-            if not p:IsAvailable() then label = label .. " |cff9d9d9d(not loaded)|r" end
+            if not p:IsAvailable() then label = L.PROVIDER_NOT_LOADED:format(label) end
             c:Add(key, label)
         end
         return c:GetData()
@@ -57,6 +57,9 @@ ns:On("DB_READY", register)
 
 function ns.OpenSettings()
     if not category then return end
-    if InCombatLockdown() then return end   -- opening the panel is restricted in combat
+    if InCombatLockdown() then   -- opening the panel is restricted in combat
+        ns.Print(L.CONFIG_IN_COMBAT)
+        return
+    end
     Settings.OpenToCategory(category:GetID())
 end

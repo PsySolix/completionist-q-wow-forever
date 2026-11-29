@@ -25,6 +25,7 @@ read_globals = {
     "MinimalSliderWithSteppersMixin", "NORMAL_FONT_COLOR", "OpenWorldMap", "PlaySound",
     "ScrollBoxConstants", "ScrollUtil", "Settings", "SOUNDKIT", "UIParent", "UiMapPoint",
     "ButtonFrameTemplate_HidePortrait", "tinsert", "wipe",
+    "UnitFactionGroup", "geterrorhandler", "GetBuildInfo", "GetLocale",
     -- Optional integrations
     "ShortestPathForever", "TomTom",
 }

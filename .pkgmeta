@@ -2,6 +2,11 @@ package-as: CompletionistQ
 
 enable-nolib-creation: no
 
+# Use our own changelog; the automatic one would list raw commit messages.
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
 ignore:
   - tests
   - tools

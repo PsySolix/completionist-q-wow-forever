@@ -28,6 +28,10 @@ RoutePlanner.defaults = {
     zonePenalty = 150,           -- yards added when two stops are in different zones
     crossContinentCost = 20000,  -- flat cost of changing continent (boat/portal/hearth)
     unknownContinentCost = 40000,
+    restarts = 8,                -- extra randomised searches at most (deterministic: same input, same answer)
+    restartWork = 2400,          -- ...fewer for long routes: restarts <= restartWork / (free stops)^2, to bound time
+    keepMinSaving = 210,         -- Refine: switch order when it saves this many yards (~30 s at run speed)
+    keepMinFraction = 0.10,      --         ... or this fraction of the current route's cost
 }
 
 local function getOpt(opts, key)
@@ -96,6 +100,52 @@ local function nearestNeighbour(m, mat, prefix)
         tour[#tour + 1] = best
         used[best] = true
         current = best
+    end
+    return tour
+end
+
+-- Small deterministic generator (Lehmer / MINSTD), so a plan is a pure function of
+-- its input: re-planning unchanged stops never reshuffles the route.
+local function newRandom(seed)
+    local state = seed % 2147483647
+    if state <= 0 then state = state + 2147483646 end
+    return function(n)
+        state = (state * 48271) % 2147483647
+        return 1 + state % n
+    end
+end
+
+-- Nearest neighbour that picks at random among the `width` nearest unvisited nodes
+-- (GRASP construction): varied but still good starting tours for the local search.
+local function randomisedNearest(m, mat, prefix, rand, width, candidates, candidateCosts)
+    local tour, used = {}, {}
+    for k = 1, #prefix do
+        tour[k] = prefix[k]
+        used[prefix[k]] = true
+    end
+    local current = tour[#tour]
+    for _ = #tour + 1, m do
+        local count = 0
+        local base = (current - 1) * m
+        for j = 1, m do
+            if not used[j] then
+                local c = mat[base + j]
+                -- keep the `width` cheapest, sorted ascending (insertion into a tiny array)
+                local pos = count < width and count + 1 or (c < candidateCosts[count] and count or nil)
+                if pos then
+                    if count < width then count = count + 1 end
+                    while pos > 1 and candidateCosts[pos - 1] > c do
+                        candidates[pos], candidateCosts[pos] = candidates[pos - 1], candidateCosts[pos - 1]
+                        pos = pos - 1
+                    end
+                    candidates[pos], candidateCosts[pos] = j, c
+                end
+            end
+        end
+        local pick = candidates[rand(count)]
+        tour[#tour + 1] = pick
+        used[pick] = true
+        current = pick
     end
     return tour
 end
@@ -233,6 +283,20 @@ function RoutePlanner.Solve(stops, start, opts)
         best = nearestNeighbour(m, mat, prefix)
         improve(best, mat, m, #prefix)
         bestCost = pathCost(best, mat, m)
+        -- Multi-start: a few randomised constructions, each improved by the same
+        -- local search. Needs a few free stops for the starts to differ.
+        local free = m - #prefix
+        local restarts = math.min(getOpt(opts, "restarts"), math.floor(getOpt(opts, "restartWork") / (free * free)))
+        if restarts > 0 and free >= 4 then
+            local rand = newRandom(7919 * m + #prefix)
+            local candidates, candidateCosts = {}, {}
+            for _ = 1, restarts do
+                local tour = randomisedNearest(m, mat, prefix, rand, 3, candidates, candidateCosts)
+                improve(tour, mat, m, #prefix)
+                local c = pathCost(tour, mat, m)
+                if c < bestCost - EPS then best, bestCost = tour, c end
+            end
+        end
     else
         -- No known start: try every stop as the first and keep the best.
         bestCost = huge
@@ -250,6 +314,76 @@ function RoutePlanner.Solve(stops, start, opts)
         if idx >= 1 then order[#order + 1] = idx end
     end
     return order, bestCost
+end
+
+--- Total cost of visiting `order` (indices into stops), starting from `start` when given.
+function RoutePlanner.PathCost(stops, start, order, opts)
+    local costFn = (opts and opts.costFn) or RoutePlanner.Cost
+    local total, prev = 0, start
+    for k = 1, #order do
+        local node = stops[order[k]]
+        if prev then total = total + costFn(prev, node, opts) end
+        prev = node
+    end
+    return total
+end
+
+-- Takes the previous route (indices into `stops`, in route order, possibly partial or
+-- with stale entries) and inserts every stop it lacks at its cheapest position.
+-- A pinned stop goes first and nothing is inserted before it.
+local function insertMissing(stops, start, previous, pin, opts)
+    local costFn = (opts and opts.costFn) or RoutePlanner.Cost
+    local n = #stops
+    local order, inOrder = {}, {}
+    if pin and stops[pin] then
+        order[1] = pin
+        inOrder[pin] = true
+    end
+    for _, idx in ipairs(previous) do
+        if stops[idx] and not inOrder[idx] then
+            order[#order + 1] = idx
+            inOrder[idx] = true
+        end
+    end
+    local firstFree = (pin and stops[pin]) and 2 or 1   -- first position a new stop may take
+    for idx = 1, n do
+        if not inOrder[idx] then
+            local node = stops[idx]
+            local bestPos, bestDelta = #order + 1, huge
+            for pos = firstFree, #order + 1 do
+                local before
+                if pos == 1 then before = start else before = stops[order[pos - 1]] end
+                local after = order[pos] and stops[order[pos]] or nil
+                local delta = 0
+                if before then delta = delta + costFn(before, node, opts) end
+                if after then
+                    delta = delta + costFn(node, after, opts)
+                    if before then delta = delta - costFn(before, after, opts) end
+                end
+                if delta < bestDelta - EPS then bestPos, bestDelta = pos, delta end
+            end
+            table.insert(order, bestPos, idx)
+            inOrder[idx] = true
+        end
+    end
+    return order
+end
+
+--- Re-plans without reshuffling under the player. The previous order (with any new
+-- stops slotted in at their cheapest place) is kept unless the freshly solved order
+-- saves at least `keepMinSaving` yards or `keepMinFraction` of the route.
+-- @param previous array of indices into stops, in the order they were being visited
+-- @return order, cost, kept (true when the previous order was kept)
+function RoutePlanner.Refine(stops, start, previous, opts)
+    local fresh, freshCost = RoutePlanner.Solve(stops, start, opts)
+    if not previous or #previous == 0 or #stops == 0 then return fresh, freshCost, false end
+    local kept = insertMissing(stops, start, previous, opts and opts.pinFirst, opts)
+    local keptCost = RoutePlanner.PathCost(stops, start, kept, opts)
+    local saving = keptCost - freshCost
+    if saving >= getOpt(opts, "keepMinSaving") or saving >= getOpt(opts, "keepMinFraction") * keptCost then
+        return fresh, freshCost, false
+    end
+    return kept, keptCost, true
 end
 
 --- Merges quest entries that share a turn-in NPC (or stand within mergeRadius

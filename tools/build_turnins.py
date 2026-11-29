@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
 """Generates Data/TurnIns.lua, the fallback turn-in table.
 
-Input is a JSON file in a neutral intermediate format, so the extraction step
-(QuestieDB today, maybe wago.tools tables later) stays separate from the Lua
-output:
+Input is a JSON file in a neutral intermediate format, so wherever the rows come
+from stays separate from the Lua output:
 
     {
-      "source": "QuestieDB <commit or version>",
-      "licence": "GPL-3.0",
+      "source": "hand-checked in game, 2026-11-29",
+      "licence": "own work",
       "quests": {
         "<questID>": { "finisher": <npcID or -objectID or 0>, "uiMapID": <int>, "x": <0-100>, "y": <0-100> },
         ...
@@ -18,10 +17,10 @@ Usage:
     python3 tools/build_turnins.py turnins.json            # writes Data/TurnIns.lua
     python3 tools/build_turnins.py turnins.json -o out.lua
 
-TODO (next step): tools/extract_questie.py producing the JSON above from
-QuestieDB. A quest's finishedBy is {{npcIDs},{objectIDs}}; an NPC's spawns are
-keyed by AreaTable zone IDs, which Questie's ZoneDB maps to uiMapIDs. Pick the
-spawn in the zone with the most spawns. Prefer Forever data where Questie has it.
+Use this only for small, hand-checked tables (for example a dungeon entrance that the game's
+quest markers and QuestieDB do not give). Do not feed it data copied or derived from QuestieDB:
+its licence is unsettled and its authors ask addons not to bundle it. The addon reads QuestieDB
+at runtime instead (Modules/QuestieSource.lua).
 """
 import argparse
 import json

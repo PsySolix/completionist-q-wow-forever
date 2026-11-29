@@ -42,7 +42,30 @@ These notes resolve the items marked VERIFY in the original brief. "Confirmed" m
 - `Settings.RegisterAddOnSetting(category, variable, variableKey, variableTbl, type, name, default)` (the 11.0.2+ form). `Settings.OpenToCategory` takes `category:GetID()`.
 - Addon compartment TOC fields `AddonCompartmentFunc` / `OnEnter` / `OnLeave`, `IconTexture`, `Category`.
 
-## Existing addons (search snippets only)
+## Existing addons that route turn-ins (corrected 2026-11-29)
 
-- ForeverQuest is a Questie-like tracker with `/fq nearest`. Waypoint Tracker has an arrow, a finder and `/way`. `/path` (a different addon from SPF) routes farming spawns and appears to target TBC.
-- None was found that orders many quest turn-ins into one route. "Forever 5m4rtWay" and "Dungeon Assistant" may overlap and are worth a look.
+The first version of this file said no addon orders turn-ins into a route. That was wrong. READMEs read directly on GitHub:
+
+- **Roadbook** (Koslowsky1337/Roadbook): builds a turn-in round from the quest log and orders it by travel time: walking (straight line x 1.3), known flights, boats, Hearthstone, mage teleports; detours for undiscovered flight masters; XP per turn-in and in total. Requires TomTom and QuestieDB.
+- **ReadyQuests** (jeferson-jcosta/Milkshakson-ReadyQuests): a tracker built around what can be turned in now, with a Route button through every turn-in, nearest first, reward-upgrade arrows, and dungeon/chain tags. Replaces the tracker.
+- **Adventure Guide Forever** (cjber/adventure-guide-forever): journeys including hand-in stops, sent to Shortest Path Forever with `handins`; requires QuestieDB.
+- **Commissions Forever** sends repeatable-commission finishers to Shortest Path Forever as one route.
+- Snippet only (unconfirmed): "Quest Turn In Route Forever", "ForeverQuest" (nearest / turn-ins-first modes), "Polestar" (a detour budget for hand-ins on the way).
+
+Where this addon differs: turn-in locations come from the game's own quest markers first (no data addon needed); no hard dependencies; the provider can be Shortest Path Forever, TomTom or the built-in pin; each stop is held until the quest is actually turned in. Where it is behind: Roadbook's time-based cost model (flights, boats, teleports). Using Shortest Path Forever's `Estimate` for that is the next planned step.
+
+Not found (search snippets only, unconfirmed): Waypoint Tracker has a 3D arrow, a finder and `/way`; `/path` routes farming spawns and appears to target TBC.
+
+## QuestieDB: licence and how to read it (2026-11-29)
+
+- Both Questie's and QuestieDB's `LICENSE.md` say to treat their content as "all rights reserved" when in doubt: only contributors who agreed are under GPLv3. QuestieDB's API docs advise against bundling a copy or deriving data from a snapshot. Shortest Path Forever's `THIRD_PARTY.md` says "QuestieDB carries no licence; nothing is copied".
+- So this addon does not bundle it. `Modules/QuestieSource.lua` reads it at runtime through the public API when it is installed (contract 2 or newer): `LibQuestieDB.Quest.Get(id, "finishedBy")` gives `{ {npcIDs}, {objectIDs} }`, `Npc.GetAll(id, {"spawns", "friendlyToFaction"})` / `Object.GetAll` give spawns by area id, and the `ZoneDB` private tables (Lua source strings) map area ids to uiMapIDs.
+- Questie applies corrections after it starts; the reader waits for `Questie.API.isReady`.
+- In a research prototype on the raw Forever data, 93% of 4,244 quests resolved to a finisher with map and coordinates (155 are dungeon areas, 91 have no finisher, 66 no spawn). About 46% of turn-ins have a follow-up quest from the same NPC (not used yet).
+
+## Travel-time ordering: findings for the next step
+
+From Shortest Path Forever's source and a toy simulation (random flight networks, 150-200 instances per size; the direction of the effects matters more than the exact numbers):
+- `Estimate` is synchronous (0.5-2.5 ms cold, cached 5 s, 256 entries), `EstimateWalks` is asynchronous. A full directed matrix for 40 stops is about 1,600 calls: too much, so cluster by zone and estimate between cluster representatives, spread over frames.
+- On straight-line costs the heuristic is 1.2-1.9% worse than optimal on average (worst about 20%); on real costs 0.2-0.5%, and with 8 restarts within 0.01%. Held-Karp adds almost nothing once costs are real.
+- Planning a return to a hub saves 1.2-1.7% of total time but delays the last turn-in by about 14%: keep the route open.

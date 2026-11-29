@@ -29,6 +29,19 @@ Releases are automated: pushing a `v*` tag runs `.github/workflows/release.yml`.
    3. Do not commit the token anywhere.
 6. **Check that Actions is enabled.** Under **Settings → Actions → General**, select "Allow all actions" (or at least allow `actions/*`, `leafo/gh-actions-lua` and `BigWigsMods/packager`). Under **Workflow permissions**, select "Read and write permissions" so the workflow can create the GitHub release. Private repositories use GitHub Actions minutes from your plan; one release takes about a minute.
 
+## Optional: show the related addons on the project page
+
+Completionist Q works with Shortest Path Forever, TomTom and QuestieDB, none of them required (`## OptionalDeps` in the TOC). To list them under "Relations" on CurseForge, add them as optional dependencies when uploading (the upload form has a Relations section), or in `.pkgmeta`:
+
+```yaml
+optional-dependencies:
+  - shortest-path-forever
+  - tomtom
+  - questiedb
+```
+
+Check each slug against the project's CurseForge URL first: a slug CurseForge does not know can make the upload fail, so add this only after a first release has worked.
+
 ## Every release
 
 1. Make sure `main` is green: the CI workflow passed.
