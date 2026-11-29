@@ -17,6 +17,9 @@ local Nav = ns.Navigator
 
 local WIDTH, HEIGHT = 340, 440
 local ROW_HEIGHT = 40
+local INSET_RIGHT = 6     -- inset's right edge, from the frame's right
+local LIST_GUTTER = 20    -- room for the scroll bar, right of the rows
+local TOOLTIP_GAP = 4
 local TURNIN_ATLAS = "QuestTurnin"
 
 local frame, scrollBox, ticker
@@ -57,7 +60,10 @@ local SOURCE_TEXT = {
 
 local function Row_OnEnter(row)
     local data = row.data
-    GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+    -- Beside the window, level with the row. Rows end inside the frame (inset +
+    -- scroll bar gutter), so ANCHOR_RIGHT would cover the title bar and close button.
+    GameTooltip:SetOwner(row, "ANCHOR_NONE")
+    GameTooltip:SetPoint("TOPLEFT", row, "TOPRIGHT", INSET_RIGHT + LIST_GUTTER + TOOLTIP_GAP, 0)
     if data.kind == "unlocated" then
         GameTooltip_SetTitle(GameTooltip, data.quest.title or "?")
         GameTooltip_AddNormalLine(GameTooltip, L.UNLOCATED_HINT, true)
@@ -260,12 +266,12 @@ local function create()
 
     frame.Inset:ClearAllPoints()
     frame.Inset:SetPoint("TOPLEFT", 4, -66)
-    frame.Inset:SetPoint("BOTTOMRIGHT", -6, 30)
+    frame.Inset:SetPoint("BOTTOMRIGHT", -INSET_RIGHT, 30)
 
     -- List
     scrollBox = CreateFrame("Frame", nil, frame.Inset, "WowScrollBoxList")
     scrollBox:SetPoint("TOPLEFT", 3, -3)
-    scrollBox:SetPoint("BOTTOMRIGHT", -20, 3)
+    scrollBox:SetPoint("BOTTOMRIGHT", -LIST_GUTTER, 3)
     local scrollBar = CreateFrame("EventFrame", nil, frame.Inset, "MinimalScrollBar")
     scrollBar:SetPoint("TOPLEFT", scrollBox, "TOPRIGHT", 6, -2)
     scrollBar:SetPoint("BOTTOMLEFT", scrollBox, "BOTTOMRIGHT", 6, 2)

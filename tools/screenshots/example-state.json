@@ -1,0 +1,1248 @@
+{
+  "layout": {
+    "buttons": {
+      "bottom": 5,
+      "gap": 4,
+      "h": 22,
+      "left": 6,
+      "w": 106
+    },
+    "frameH": 440,
+    "frameW": 340,
+    "inset": {
+      "bottom": 30,
+      "left": 4,
+      "right": -6,
+      "top": -66
+    },
+    "list": {
+      "boxInset": [
+        3,
+        -3,
+        -20,
+        3
+      ],
+      "padBottom": 2,
+      "padTop": 2,
+      "rowH": 40,
+      "spacing": 1
+    },
+    "row": {
+      "iconSize": 18,
+      "indexLeft": 6,
+      "indexW": 22,
+      "right": -8,
+      "subGap": 3,
+      "titleLeft": 36,
+      "titleTop": -7
+    },
+    "statusGap": 4,
+    "summary": {
+      "left": 14,
+      "top": -32
+    }
+  },
+  "scenes": {
+    "chat": {
+      "caption": "Chat: /cq ready lists each quest with its turn-in location and source; the route announces each next stop.",
+      "chat": {
+        "lines": [
+          "|cffffd200Completionist Q:|r Quests ready to turn in (8):",
+          "  [12] Westfall Stew  |cff9d9d9d36 - Westfall 56.5, 31.1 [poi]|r",
+          "  [7] Gold Dust Exchange  |cff9d9d9d47 - Elwynn Forest 42.1, 67.3 [poi]|r",
+          "  [18] The Defias Brotherhood  |cff9d9d9d65 - Westfall 56.7, 47.5 [poi]|r",
+          "  [20] The Legend of Stalvan  |cff9d9d9d98 - ?|r",
+          "  [10] Poor Old Blanchy  |cff9d9d9d151 - Westfall 59.7, 19.4 [poi]|r",
+          "  [15] Red Leather Bandanas  |cff9d9d9d153 - Westfall 56.8, 47.5 [poi]|r",
+          "  [20] Encroaching Gnolls  |cff9d9d9d244 - Redridge Mountains 30.7, 44.2 [poi]|r",
+          "  [17] Humble Beginnings  |cff9d9d9d399 - Stormwind City 64.2, 20.6 [poi]|r",
+          "|cffffd200Completionist Q:|r Next turn-in: The Defias Brotherhood (Westfall)",
+          "|cffffd200Completionist Q:|r Next turn-in: Westfall Stew (Westfall)"
+        ]
+      }
+    },
+    "compartment": {
+      "caption": "Minimap addon drawer: ready count at a glance; click to toggle, right-click for settings.",
+      "compartment": {
+        "entries": [
+          {
+            "icon": "Interface\\Icons\\INV_Misc_Map_01",
+            "text": "Completionist Q"
+          }
+        ],
+        "tooltip": {
+          "lines": [
+            {
+              "color": [
+                1,
+                1,
+                1
+              ],
+              "text": "Completionist Q",
+              "type": "title"
+            },
+            {
+              "color": [
+                1,
+                0.82,
+                0
+              ],
+              "text": "1 |4quest:quests; ready to turn in",
+              "type": "line",
+              "wrap": false
+            },
+            {
+              "color": [
+                0.1,
+                1,
+                0.1
+              ],
+              "text": "|cff00ff00Click|r toggle window   |cff00ff00Right-click|r settings",
+              "type": "line",
+              "wrap": false
+            }
+          ]
+        }
+      }
+    },
+    "menu-stop": {
+      "caption": "Right-click a stop (in combat, so Show on map is disabled).",
+      "menu": {
+        "row": 2,
+        "items": [
+          {
+            "type": "title",
+            "text": "The Killing Fields"
+          },
+          {
+            "type": "button",
+            "text": "Go here next",
+            "enabled": true
+          },
+          {
+            "type": "button",
+            "text": "Skip",
+            "enabled": true
+          },
+          {
+            "type": "button",
+            "text": "Show on map",
+            "enabled": false
+          }
+        ]
+      },
+      "window": {
+        "buttons": [
+          {
+            "enabled": true,
+            "text": "Stop"
+          },
+          {
+            "enabled": true,
+            "text": "Skip"
+          },
+          {
+            "enabled": true,
+            "text": "Recalculate"
+          }
+        ],
+        "emptyBody": "Quests you complete show up here,\nordered into one short route.",
+        "emptyTitle": "Nothing to turn in",
+        "emptyVisible": false,
+        "rows": [
+          {
+            "kind": "stop",
+            "index": "1",
+            "indexVisible": false,
+            "indexColor": [
+              1,
+              0.82,
+              0
+            ],
+            "iconVisible": true,
+            "currentVisible": true,
+            "title": "Collecting Kelp |cff9d9d9d+2 more|r",
+            "titleColor": [
+              1,
+              0.82,
+              0
+            ],
+            "sub": "Westfall  ·  42 yd",
+            "alpha": 1
+          },
+          {
+            "kind": "stop",
+            "index": "2",
+            "indexVisible": true,
+            "indexColor": [
+              1,
+              0.82,
+              0
+            ],
+            "iconVisible": false,
+            "currentVisible": false,
+            "title": "The Killing Fields",
+            "titleColor": [
+              1,
+              1,
+              1
+            ],
+            "sub": "Westfall  ·  310 yd",
+            "alpha": 1
+          },
+          {
+            "kind": "stop",
+            "index": "3",
+            "indexVisible": true,
+            "indexColor": [
+              1,
+              0.82,
+              0
+            ],
+            "iconVisible": false,
+            "currentVisible": false,
+            "title": "Patrolling Westfall",
+            "titleColor": [
+              1,
+              1,
+              1
+            ],
+            "sub": "Westfall  ·  455 yd",
+            "alpha": 1
+          },
+          {
+            "kind": "stop",
+            "index": "4",
+            "indexVisible": true,
+            "indexColor": [
+              1,
+              0.82,
+              0
+            ],
+            "iconVisible": false,
+            "currentVisible": false,
+            "title": "Murloc Poachers",
+            "titleColor": [
+              1,
+              1,
+              1
+            ],
+            "sub": "Westfall  ·  1.1k yd",
+            "alpha": 1
+          },
+          {
+            "kind": "stop",
+            "index": "5",
+            "indexVisible": true,
+            "indexColor": [
+              1,
+              0.82,
+              0
+            ],
+            "iconVisible": false,
+            "currentVisible": false,
+            "title": "A Bundle of Trouble",
+            "titleColor": [
+              1,
+              1,
+              1
+            ],
+            "sub": "Elwynn Forest  ·  2.0k yd",
+            "alpha": 1
+          },
+          {
+            "kind": "stop",
+            "index": "6",
+            "indexVisible": true,
+            "indexColor": [
+              1,
+              0.82,
+              0
+            ],
+            "iconVisible": false,
+            "currentVisible": false,
+            "title": "Elmore's Task",
+            "titleColor": [
+              1,
+              1,
+              1
+            ],
+            "sub": "Redridge Mountains  ·  3.2k yd",
+            "alpha": 1
+          },
+          {
+            "kind": "stop",
+            "index": "7",
+            "indexVisible": true,
+            "indexColor": [
+              1,
+              0.82,
+              0
+            ],
+            "iconVisible": false,
+            "currentVisible": false,
+            "title": "Messenger to Stormwind",
+            "titleColor": [
+              1,
+              1,
+              1
+            ],
+            "sub": "Stormwind City  ·  2.6k yd",
+            "alpha": 1
+          },
+          {
+            "kind": "stop",
+            "index": "–",
+            "indexVisible": true,
+            "indexColor": [
+              0.5,
+              0.5,
+              0.5
+            ],
+            "iconVisible": false,
+            "currentVisible": false,
+            "title": "Underground Assault",
+            "titleColor": [
+              1,
+              1,
+              1
+            ],
+            "sub": "Skipped  ·  Redridge Mountains",
+            "alpha": 0.55
+          },
+          {
+            "kind": "unlocated",
+            "index": "?",
+            "indexVisible": true,
+            "indexColor": [
+              0.5,
+              0.5,
+              0.5
+            ],
+            "iconVisible": false,
+            "currentVisible": false,
+            "title": "Return to Verner",
+            "titleColor": [
+              0.5,
+              0.5,
+              0.5
+            ],
+            "sub": "No known location",
+            "alpha": 1
+          }
+        ],
+        "status": "Guiding with Shortest Path Forever",
+        "summary": "8 |4stop:stops; · 10 |4quest:quests; · ~9.3k yd",
+        "title": "Turn-in Route"
+      }
+    },
+    "settings": {
+      "caption": "Options > AddOns > Completionist Q.",
+      "settings": {
+        "category": "Completionist Q",
+        "controls": [
+          {
+            "label": "Waypoint method",
+            "options": [
+              [
+                "auto",
+                "Automatic"
+              ],
+              [
+                "spf",
+                "Shortest Path Forever"
+              ],
+              [
+                "tomtom",
+                "TomTom |cff9d9d9d(not loaded)|r"
+              ],
+              [
+                "native",
+                "Map pin (built-in)"
+              ]
+            ],
+            "tooltip": "How each leg is guided. Automatic prefers Shortest Path Forever, then TomTom, then the built-in map pin.",
+            "type": "dropdown",
+            "value": "spf",
+            "valueText": "Shortest Path Forever"
+          },
+          {
+            "label": "Update route when quests change",
+            "tooltip": "When a quest becomes ready (or stops being ready) during a route, plan again. The current stop stays first.",
+            "type": "checkbox",
+            "value": true
+          },
+          {
+            "label": "Announce next stop in chat",
+            "tooltip": "Print one chat line when the route moves to a new stop.",
+            "type": "checkbox",
+            "value": false
+          },
+          {
+            "label": "Resume route after reload",
+            "tooltip": "If a route was running when you logged out or reloaded, start it again.",
+            "type": "checkbox",
+            "value": true
+          },
+          {
+            "label": "Window scale",
+            "max": 1.5,
+            "min": 0.7,
+            "step": 0.05,
+            "type": "slider",
+            "value": 1.25,
+            "valueText": "125%"
+          }
+        ]
+      }
+    },
+    "tooltip-stop": {
+      "caption": "Hovering a stop: every quest handed in there, with level colours, the location and where it came from.",
+      "tooltip": {
+        "anchor": "ANCHOR_RIGHT",
+        "lines": [
+          {
+            "type": "title",
+            "text": "Westfall  |cff9d9d9d50.2, 19.9|r",
+            "color": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "type": "line",
+            "text": "[14] Collecting Kelp",
+            "color": [
+              0.25,
+              0.75,
+              0.25
+            ],
+            "wrap": false
+          },
+          {
+            "type": "line",
+            "text": "[16] The Coast Isn't Clear",
+            "color": [
+              1,
+              0.82,
+              0
+            ],
+            "wrap": false
+          },
+          {
+            "type": "line",
+            "text": "[17] Sweet Amber",
+            "color": [
+              1,
+              0.5,
+              0.25
+            ],
+            "wrap": false
+          },
+          {
+            "type": "blank"
+          },
+          {
+            "type": "line",
+            "text": "Location of the quest giver (turn-in is usually here)",
+            "color": [
+              0.5,
+              0.5,
+              0.5
+            ],
+            "wrap": true
+          },
+          {
+            "type": "line",
+            "text": "|cff00ff00Left-click|r go here next   |cff00ff00Right-click|r options",
+            "color": [
+              0.1,
+              1,
+              0.1
+            ],
+            "wrap": false
+          }
+        ],
+        "row": 1
+      },
+      "window": {
+        "buttons": [
+          {
+            "enabled": true,
+            "text": "Stop"
+          },
+          {
+            "enabled": true,
+            "text": "Skip"
+          },
+          {
+            "enabled": true,
+            "text": "Recalculate"
+          }
+        ],
+        "emptyBody": "Quests you complete show up here,\nordered into one short route.",
+        "emptyTitle": "Nothing to turn in",
+        "emptyVisible": false,
+        "rows": [
+          {
+            "kind": "stop",
+            "index": "1",
+            "indexVisible": false,
+            "indexColor": [
+              1,
+              0.82,
+              0
+            ],
+            "iconVisible": true,
+            "currentVisible": true,
+            "title": "Collecting Kelp |cff9d9d9d+2 more|r",
+            "titleColor": [
+              1,
+              0.82,
+              0
+            ],
+            "sub": "Westfall  ·  42 yd",
+            "alpha": 1
+          },
+          {
+            "kind": "stop",
+            "index": "2",
+            "indexVisible": true,
+            "indexColor": [
+              1,
+              0.82,
+              0
+            ],
+            "iconVisible": false,
+            "currentVisible": false,
+            "title": "The Killing Fields",
+            "titleColor": [
+              1,
+              1,
+              1
+            ],
+            "sub": "Westfall  ·  310 yd",
+            "alpha": 1
+          },
+          {
+            "kind": "stop",
+            "index": "3",
+            "indexVisible": true,
+            "indexColor": [
+              1,
+              0.82,
+              0
+            ],
+            "iconVisible": false,
+            "currentVisible": false,
+            "title": "Patrolling Westfall",
+            "titleColor": [
+              1,
+              1,
+              1
+            ],
+            "sub": "Westfall  ·  455 yd",
+            "alpha": 1
+          },
+          {
+            "kind": "stop",
+            "index": "4",
+            "indexVisible": true,
+            "indexColor": [
+              1,
+              0.82,
+              0
+            ],
+            "iconVisible": false,
+            "currentVisible": false,
+            "title": "Murloc Poachers",
+            "titleColor": [
+              1,
+              1,
+              1
+            ],
+            "sub": "Westfall  ·  1.1k yd",
+            "alpha": 1
+          },
+          {
+            "kind": "stop",
+            "index": "5",
+            "indexVisible": true,
+            "indexColor": [
+              1,
+              0.82,
+              0
+            ],
+            "iconVisible": false,
+            "currentVisible": false,
+            "title": "A Bundle of Trouble",
+            "titleColor": [
+              1,
+              1,
+              1
+            ],
+            "sub": "Elwynn Forest  ·  2.0k yd",
+            "alpha": 1
+          },
+          {
+            "kind": "stop",
+            "index": "6",
+            "indexVisible": true,
+            "indexColor": [
+              1,
+              0.82,
+              0
+            ],
+            "iconVisible": false,
+            "currentVisible": false,
+            "title": "Elmore's Task",
+            "titleColor": [
+              1,
+              1,
+              1
+            ],
+            "sub": "Redridge Mountains  ·  3.2k yd",
+            "alpha": 1
+          },
+          {
+            "kind": "stop",
+            "index": "7",
+            "indexVisible": true,
+            "indexColor": [
+              1,
+              0.82,
+              0
+            ],
+            "iconVisible": false,
+            "currentVisible": false,
+            "title": "Messenger to Stormwind",
+            "titleColor": [
+              1,
+              1,
+              1
+            ],
+            "sub": "Stormwind City  ·  2.6k yd",
+            "alpha": 1
+          },
+          {
+            "kind": "stop",
+            "index": "–",
+            "indexVisible": true,
+            "indexColor": [
+              0.5,
+              0.5,
+              0.5
+            ],
+            "iconVisible": false,
+            "currentVisible": false,
+            "title": "Underground Assault",
+            "titleColor": [
+              1,
+              1,
+              1
+            ],
+            "sub": "Skipped  ·  Redridge Mountains",
+            "alpha": 0.55
+          },
+          {
+            "kind": "unlocated",
+            "index": "?",
+            "indexVisible": true,
+            "indexColor": [
+              0.5,
+              0.5,
+              0.5
+            ],
+            "iconVisible": false,
+            "currentVisible": false,
+            "title": "Return to Verner",
+            "titleColor": [
+              0.5,
+              0.5,
+              0.5
+            ],
+            "sub": "No known location",
+            "alpha": 1
+          }
+        ],
+        "status": "Guiding with Shortest Path Forever",
+        "summary": "8 |4stop:stops; · 10 |4quest:quests; · ~9.3k yd",
+        "title": "Turn-in Route"
+      }
+    },
+    "window-empty": {
+      "caption": "Nothing ready to turn in.",
+      "window": {
+        "buttons": [
+          {
+            "enabled": false,
+            "text": "Start route"
+          },
+          {
+            "enabled": false,
+            "text": "Skip"
+          },
+          {
+            "enabled": false,
+            "text": "Recalculate"
+          }
+        ],
+        "emptyBody": "Quests you complete show up here,\nordered into one short route.",
+        "emptyTitle": "Nothing to turn in",
+        "emptyVisible": true,
+        "rows": [],
+        "status": "Ready  ·  Shortest Path Forever",
+        "summary": "",
+        "title": "Turn-in Route"
+      }
+    },
+    "window-lost": {
+      "caption": "Guidance was cleared in Shortest Path Forever: the route is kept and Start resumes it.",
+      "window": {
+        "buttons": [
+          {
+            "enabled": true,
+            "text": "Start route"
+          },
+          {
+            "enabled": false,
+            "text": "Skip"
+          },
+          {
+            "enabled": true,
+            "text": "Recalculate"
+          }
+        ],
+        "emptyBody": "Quests you complete show up here,\nordered into one short route.",
+        "emptyTitle": "Nothing to turn in",
+        "emptyVisible": false,
+        "rows": [
+          {
+            "alpha": 1,
+            "currentVisible": false,
+            "iconVisible": false,
+            "index": "1",
+            "indexColor": [
+              1,
+              0.82,
+              0
+            ],
+            "indexVisible": true,
+            "kind": "stop",
+            "sub": "Westfall  ·  60 yd",
+            "title": "The Defias Brotherhood |cff9d9d9d+1 more|r",
+            "titleColor": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "alpha": 1,
+            "currentVisible": false,
+            "iconVisible": false,
+            "index": "2",
+            "indexColor": [
+              1,
+              0.82,
+              0
+            ],
+            "indexVisible": true,
+            "kind": "stop",
+            "sub": "Westfall  ·  382 yd",
+            "title": "Westfall Stew",
+            "titleColor": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "alpha": 1,
+            "currentVisible": false,
+            "iconVisible": false,
+            "index": "3",
+            "indexColor": [
+              1,
+              0.82,
+              0
+            ],
+            "indexVisible": true,
+            "kind": "stop",
+            "sub": "Westfall  ·  295 yd",
+            "title": "Poor Old Blanchy",
+            "titleColor": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "alpha": 1,
+            "currentVisible": false,
+            "iconVisible": false,
+            "index": "4",
+            "indexColor": [
+              1,
+              0.82,
+              0
+            ],
+            "indexVisible": true,
+            "kind": "stop",
+            "sub": "Stormwind City  ·  2.8k yd",
+            "title": "Humble Beginnings",
+            "titleColor": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "alpha": 1,
+            "currentVisible": false,
+            "iconVisible": false,
+            "index": "5",
+            "indexColor": [
+              1,
+              0.82,
+              0
+            ],
+            "indexVisible": true,
+            "kind": "stop",
+            "sub": "Elwynn Forest  ·  2.3k yd",
+            "title": "Gold Dust Exchange",
+            "titleColor": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "alpha": 1,
+            "currentVisible": false,
+            "iconVisible": false,
+            "index": "6",
+            "indexColor": [
+              1,
+              0.82,
+              0
+            ],
+            "indexVisible": true,
+            "kind": "stop",
+            "sub": "Redridge Mountains  ·  2.8k yd",
+            "title": "Encroaching Gnolls",
+            "titleColor": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "alpha": 1,
+            "currentVisible": false,
+            "iconVisible": false,
+            "index": "?",
+            "indexColor": [
+              0.5,
+              0.5,
+              0.5
+            ],
+            "indexVisible": true,
+            "kind": "unlocated",
+            "sub": "No known location",
+            "title": "The Legend of Stalvan",
+            "titleColor": [
+              0.5,
+              0.5,
+              0.5
+            ]
+          }
+        ],
+        "status": "|cffff8040Guidance was cleared or replaced. Press Start to resume.|r",
+        "summary": "6 |4stop:stops; · 7 |4quest:quests; · ~8.7k yd",
+        "title": "Turn-in Route"
+      }
+    },
+    "window-preview": {
+      "caption": "Before starting: the planned order, ready to go.",
+      "window": {
+        "buttons": [
+          {
+            "enabled": true,
+            "text": "Start route"
+          },
+          {
+            "enabled": false,
+            "text": "Skip"
+          },
+          {
+            "enabled": true,
+            "text": "Recalculate"
+          }
+        ],
+        "emptyBody": "Quests you complete show up here,\nordered into one short route.",
+        "emptyTitle": "Nothing to turn in",
+        "emptyVisible": false,
+        "rows": [
+          {
+            "alpha": 1,
+            "currentVisible": false,
+            "iconVisible": false,
+            "index": "1",
+            "indexColor": [
+              1,
+              0.82,
+              0
+            ],
+            "indexVisible": true,
+            "kind": "stop",
+            "sub": "Westfall  ·  60 yd",
+            "title": "The Defias Brotherhood |cff9d9d9d+1 more|r",
+            "titleColor": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "alpha": 1,
+            "currentVisible": false,
+            "iconVisible": false,
+            "index": "2",
+            "indexColor": [
+              1,
+              0.82,
+              0
+            ],
+            "indexVisible": true,
+            "kind": "stop",
+            "sub": "Westfall  ·  382 yd",
+            "title": "Westfall Stew",
+            "titleColor": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "alpha": 1,
+            "currentVisible": false,
+            "iconVisible": false,
+            "index": "3",
+            "indexColor": [
+              1,
+              0.82,
+              0
+            ],
+            "indexVisible": true,
+            "kind": "stop",
+            "sub": "Westfall  ·  295 yd",
+            "title": "Poor Old Blanchy",
+            "titleColor": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "alpha": 1,
+            "currentVisible": false,
+            "iconVisible": false,
+            "index": "4",
+            "indexColor": [
+              1,
+              0.82,
+              0
+            ],
+            "indexVisible": true,
+            "kind": "stop",
+            "sub": "Stormwind City  ·  2.8k yd",
+            "title": "Humble Beginnings",
+            "titleColor": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "alpha": 1,
+            "currentVisible": false,
+            "iconVisible": false,
+            "index": "5",
+            "indexColor": [
+              1,
+              0.82,
+              0
+            ],
+            "indexVisible": true,
+            "kind": "stop",
+            "sub": "Elwynn Forest  ·  2.3k yd",
+            "title": "Gold Dust Exchange",
+            "titleColor": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "alpha": 1,
+            "currentVisible": false,
+            "iconVisible": false,
+            "index": "6",
+            "indexColor": [
+              1,
+              0.82,
+              0
+            ],
+            "indexVisible": true,
+            "kind": "stop",
+            "sub": "Redridge Mountains  ·  2.8k yd",
+            "title": "Encroaching Gnolls",
+            "titleColor": [
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "alpha": 1,
+            "currentVisible": false,
+            "iconVisible": false,
+            "index": "?",
+            "indexColor": [
+              0.5,
+              0.5,
+              0.5
+            ],
+            "indexVisible": true,
+            "kind": "unlocated",
+            "sub": "No known location",
+            "title": "The Legend of Stalvan",
+            "titleColor": [
+              0.5,
+              0.5,
+              0.5
+            ]
+          }
+        ],
+        "status": "Ready  ·  Shortest Path Forever",
+        "summary": "6 |4stop:stops; · 7 |4quest:quests; · ~8.7k yd",
+        "title": "Turn-in Route"
+      }
+    },
+    "window-route": {
+      "caption": "Route in progress: current stop highlighted, two quests at one NPC, a skipped stop, and a quest with no known location.",
+      "window": {
+        "buttons": [
+          {
+            "enabled": true,
+            "text": "Stop"
+          },
+          {
+            "enabled": true,
+            "text": "Skip"
+          },
+          {
+            "enabled": true,
+            "text": "Recalculate"
+          }
+        ],
+        "emptyBody": "Quests you complete show up here,\nordered into one short route.",
+        "emptyTitle": "Nothing to turn in",
+        "emptyVisible": false,
+        "rows": [
+          {
+            "kind": "stop",
+            "index": "1",
+            "indexVisible": false,
+            "indexColor": [
+              1,
+              0.82,
+              0
+            ],
+            "iconVisible": true,
+            "currentVisible": true,
+            "title": "Collecting Kelp |cff9d9d9d+2 more|r",
+            "titleColor": [
+              1,
+              0.82,
+              0
+            ],
+            "sub": "Westfall  ·  42 yd",
+            "alpha": 1
+          },
+          {
+            "kind": "stop",
+            "index": "2",
+            "indexVisible": true,
+            "indexColor": [
+              1,
+              0.82,
+              0
+            ],
+            "iconVisible": false,
+            "currentVisible": false,
+            "title": "The Killing Fields",
+            "titleColor": [
+              1,
+              1,
+              1
+            ],
+            "sub": "Westfall  ·  310 yd",
+            "alpha": 1
+          },
+          {
+            "kind": "stop",
+            "index": "3",
+            "indexVisible": true,
+            "indexColor": [
+              1,
+              0.82,
+              0
+            ],
+            "iconVisible": false,
+            "currentVisible": false,
+            "title": "Patrolling Westfall",
+            "titleColor": [
+              1,
+              1,
+              1
+            ],
+            "sub": "Westfall  ·  455 yd",
+            "alpha": 1
+          },
+          {
+            "kind": "stop",
+            "index": "4",
+            "indexVisible": true,
+            "indexColor": [
+              1,
+              0.82,
+              0
+            ],
+            "iconVisible": false,
+            "currentVisible": false,
+            "title": "Murloc Poachers",
+            "titleColor": [
+              1,
+              1,
+              1
+            ],
+            "sub": "Westfall  ·  1.1k yd",
+            "alpha": 1
+          },
+          {
+            "kind": "stop",
+            "index": "5",
+            "indexVisible": true,
+            "indexColor": [
+              1,
+              0.82,
+              0
+            ],
+            "iconVisible": false,
+            "currentVisible": false,
+            "title": "A Bundle of Trouble",
+            "titleColor": [
+              1,
+              1,
+              1
+            ],
+            "sub": "Elwynn Forest  ·  2.0k yd",
+            "alpha": 1
+          },
+          {
+            "kind": "stop",
+            "index": "6",
+            "indexVisible": true,
+            "indexColor": [
+              1,
+              0.82,
+              0
+            ],
+            "iconVisible": false,
+            "currentVisible": false,
+            "title": "Elmore's Task",
+            "titleColor": [
+              1,
+              1,
+              1
+            ],
+            "sub": "Redridge Mountains  ·  3.2k yd",
+            "alpha": 1
+          },
+          {
+            "kind": "stop",
+            "index": "7",
+            "indexVisible": true,
+            "indexColor": [
+              1,
+              0.82,
+              0
+            ],
+            "iconVisible": false,
+            "currentVisible": false,
+            "title": "Messenger to Stormwind",
+            "titleColor": [
+              1,
+              1,
+              1
+            ],
+            "sub": "Stormwind City  ·  2.6k yd",
+            "alpha": 1
+          },
+          {
+            "kind": "stop",
+            "index": "–",
+            "indexVisible": true,
+            "indexColor": [
+              0.5,
+              0.5,
+              0.5
+            ],
+            "iconVisible": false,
+            "currentVisible": false,
+            "title": "Underground Assault",
+            "titleColor": [
+              1,
+              1,
+              1
+            ],
+            "sub": "Skipped  ·  Redridge Mountains",
+            "alpha": 0.55
+          },
+          {
+            "kind": "unlocated",
+            "index": "?",
+            "indexVisible": true,
+            "indexColor": [
+              0.5,
+              0.5,
+              0.5
+            ],
+            "iconVisible": false,
+            "currentVisible": false,
+            "title": "Return to Verner",
+            "titleColor": [
+              0.5,
+              0.5,
+              0.5
+            ],
+            "sub": "No known location",
+            "alpha": 1
+          }
+        ],
+        "status": "Guiding with Shortest Path Forever",
+        "summary": "8 |4stop:stops; · 10 |4quest:quests; · ~9.3k yd",
+        "title": "Turn-in Route"
+      }
+    }
+  },
+  "toc": {
+    "category": "Quests",
+    "icon": "Interface\\Icons\\INV_Misc_Map_01",
+    "title": "Completionist Q"
+  },
+  "_note": "Provisional example for render.js development. Same schema as build/state.json (SCHEMA.md); content is invented sample data."
+}

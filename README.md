@@ -15,6 +15,34 @@ Guidance providers, picked automatically (or chosen in Settings):
 | TomTom | Straight-line arrow to the current stop. |
 | Built-in map pin | The game's own user waypoint and super-track arrow. No dependencies. |
 
+## Screenshots
+
+> **Preview renders, not in-game captures.** The client can't run where this was built. Each image is drawn from what the real addon code displays: it runs against a fake WoW API with a sample quest log, and is then rendered with Blizzard's UI art and lookalike fonts. They will be replaced with real screenshots after in-game testing. How they're made: [tools/screenshots](tools/screenshots/README.md).
+
+| Route in progress | Before starting |
+|---|---|
+| <img src="docs/screenshots/window-route.png" width="412" alt="Main window during a route: the current stop is highlighted in gold with the turn-in icon, two quests share one stop, one stop is skipped and one quest has no known location"> | <img src="docs/screenshots/window-preview.png" width="412" alt="Main window before starting: the planned order with numbered stops and distances"> |
+| The current stop is highlighted, quests at one NPC share a stop, skipped stops are dimmed at the bottom, and quests without a location are listed apart. | The planned order with distances between stops. Skip is disabled until the route starts. |
+
+| Stop tooltip | Stop menu (right-click) |
+|---|---|
+| <img src="docs/screenshots/tooltip-stop.png" width="560" alt="Tooltip beside the window listing both quests handed in at the stop, with level colours, the coordinates and the location source"> | <img src="docs/screenshots/menu-stop.png" width="412" alt="Context menu on a stop with Go here next, Skip and Show on map"> |
+| Every quest handed in at the stop, with level colours, the coordinates and where the location came from. | Go here next, Skip / Un-skip, Show on map. |
+
+| Nothing to turn in | Guidance cleared |
+|---|---|
+| <img src="docs/screenshots/window-empty.png" width="412" alt="Empty state: Nothing to turn in, with all buttons disabled"> | <img src="docs/screenshots/window-lost.png" width="412" alt="Status line in orange: guidance was cleared or replaced, press Start to resume"> |
+| The empty state. | Cleared or replaced in Shortest Path Forever: the route is kept and Start resumes it. |
+
+**Settings** (Options > AddOns > Completionist Q)
+
+<img src="docs/screenshots/settings.png" width="725" alt="Settings panel: waypoint method dropdown, three checkboxes and a window scale slider">
+
+| Minimap addon drawer | Chat |
+|---|---|
+| <img src="docs/screenshots/compartment.png" width="460" alt="Addon compartment entry with a tooltip showing 8 quests ready to turn in"> | <img src="docs/screenshots/chat.png" width="496" alt="Chat output of /cq ready and next-stop announcements"> |
+| The ready count at a glance. Click toggles the window; right-click opens settings. | `/cq ready` lists each quest's turn-in location and its source. The route announces each new stop. |
+
 ## Usage
 
 - `/cq` toggles the window (or click it in the minimap's addon drawer; right-click opens settings).

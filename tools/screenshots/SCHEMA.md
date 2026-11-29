@@ -39,8 +39,10 @@ Colours are `[r, g, b]` floats 0-1.
         ],
         "buttons": [ { "text": "Stop", "enabled": true }, { "text": "Skip", "enabled": true }, { "text": "Recalculate", "enabled": true } ]
       },
-      "tooltip": {                     // optional: GameTooltip anchored ANCHOR_RIGHT of row `row` (1-based) or of `anchor`
+      "tooltip": {                     // optional: GameTooltip owned by row `row` (1-based)
         "row": 1,
+        "anchor": "ANCHOR_NONE",       // SetOwner anchor
+        "point": { "point": "TOPLEFT", "relPoint": "TOPRIGHT", "x": 30, "y": 0 },  // with ANCHOR_NONE: SetPoint relative to the row
         "lines": [
           { "type": "title", "text": "...", "color": [1,1,1] },          // GameTooltip_SetTitle (GameTooltipHeaderText, larger)
           { "type": "line", "text": "...", "color": [r,g,b], "wrap": false },  // AddLine / AddNormalLine / AddDisabledLine / AddInstructionLine

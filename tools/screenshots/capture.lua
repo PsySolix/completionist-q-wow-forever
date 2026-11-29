@@ -196,6 +196,10 @@ local function installUI()
     -- GameTooltip: record lines since the last SetOwner.
     local tt = P()
     tt.SetOwner = function(_, owner, anchor) rec.tooltip = { owner = owner, anchor = anchor, lines = A() } end
+    tt.SetPoint = function(_, point, rel, relPoint, x, y)
+        rec.tooltip.point = { point = point, relPoint = relPoint, x = x or 0, y = y or 0, relIsOwner = rel == rec.tooltip.owner }
+    end
+    tt.ClearAllPoints = function() end
     tt.AddLine = function(_, text, r, g, b, wrap)
         table.insert(rec.tooltip.lines, { type = "line", text = text, color = A { r or 1, g or 0.82, b or 0 }, wrap = wrap or false })
     end
@@ -415,7 +419,11 @@ local function rowIndexOf(owner)
 end
 
 local function snapshotTooltip()
-    return { row = rowIndexOf(rec.tooltip.owner), anchor = rec.tooltip.anchor, lines = rec.tooltip.lines }
+    local pt = rec.tooltip.point
+    return {
+        row = rowIndexOf(rec.tooltip.owner), anchor = rec.tooltip.anchor, lines = rec.tooltip.lines,
+        point = pt and { point = pt.point, relPoint = pt.relPoint, x = pt.x, y = pt.y } or nil,
+    }
 end
 
 local function layout()
