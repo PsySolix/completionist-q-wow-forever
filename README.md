@@ -76,9 +76,7 @@ Data/TurnIns.lua         generated fallback data
 
 ## Releasing
 
-Push a `v*` tag. `.github/workflows/release.yml` runs the BigWigsMods packager.
-- Before the first release, add `## X-Curse-Project-ID: <id>` to the TOC and a `CF_API_KEY` repository secret.
-- The packager maps interface `16xxx` to the CurseForge "forever" game type.
+Push a `v*` tag and `.github/workflows/release.yml` tests, packages and uploads to CurseForge (WoW Forever game version, from `## Interface: 16001`). One-time setup and troubleshooting: [docs/CURSEFORGE.md](docs/CURSEFORGE.md).
 
 ## Licence
 

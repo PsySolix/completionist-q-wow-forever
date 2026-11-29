@@ -1,6 +1,7 @@
-# Packages and uploads on a version tag (e.g. v0.1.0).
-# Needs repo secrets: CF_API_KEY (CurseForge API token). GITHUB_TOKEN is provided.
+# Packages and uploads on a version tag (e.g. v0.1.0). See docs/CURSEFORGE.md.
+# Needs the repo secret CF_API_TOKEN (CurseForge API token). GITHUB_TOKEN is provided by Actions.
 # The CurseForge project ID comes from "## X-Curse-Project-ID" in the TOC.
+# Interface 16xxx is uploaded as the CurseForge "WoW Forever" game version type.
 name: Release
 
 on:
@@ -10,13 +11,20 @@ on:
 jobs:
   release:
     runs-on: ubuntu-latest
-    env:
-      CF_API_KEY: ${{ secrets.CF_API_KEY }}
-      GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
     permissions:
-      contents: write
+      contents: write   # create the GitHub release
+    env:
+      CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+      GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 0   # the packager builds the changelog from history
+
+      - name: Run tests before packaging
+        uses: leafo/gh-actions-lua@v10
+        with:
+          luaVersion: "5.1"
+      - run: lua tests/run.lua
+
       - uses: BigWigsMods/packager@v2
