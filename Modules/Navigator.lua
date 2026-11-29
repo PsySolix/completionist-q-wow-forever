@@ -149,7 +149,10 @@ end
 --- Drops stops whose quests are no longer ready (no re-ordering).
 function Nav:Prune()
     local changed = removeEntries(self.route, function(id) return not Scanner:IsReady(id) end)
-    if changed then ns:Fire("ROUTE_CHANGED") end
+    if changed then
+        self:UpdateLegs()
+        ns:Fire("ROUTE_CHANGED")
+    end
     return changed
 end
 
@@ -158,10 +161,28 @@ function Nav:Current()
     if stop and not stop.skipped then return stop end
 end
 
-function Nav:QuestCount()
-    local n = 0
-    for _, stop in ipairs(self.route) do n = n + #stop.entries end
-    return n
+--- Stops and quests still to visit (skipped ones excluded).
+function Nav:Counts()
+    local stops, quests = 0, 0
+    for _, stop in ipairs(self.route) do
+        if not stop.skipped then
+            stops = stops + 1
+            quests = quests + #stop.entries
+        end
+    end
+    return stops, quests
+end
+
+--- Recomputes leg distances and the total after stops were removed in place.
+-- The first stop keeps its leg (from wherever the player was when planned).
+function Nav:UpdateLegs()
+    local total = 0
+    for i, stop in ipairs(self.route) do
+        if stop.skipped then break end
+        if i > 1 then stop.leg = distance(self.route[i - 1], stop) end
+        total = total + (stop.leg or 0)
+    end
+    self.total = total
 end
 
 -------------------------------------------------------------------------------
@@ -216,8 +237,12 @@ function Nav:Guide(force)
     self.shownSig = sig
     setStatus("guiding")
 
-    if self.announcedKey ~= current.key then
-        self.announcedKey = current.key
+    -- Announce only when the next stop is a different place: handing in one of
+    -- two quests at the same NPC must not announce that NPC again.
+    local last = self.announced
+    local d = distance(last, current)
+    if not last or not d or d > MERGE_RADIUS then
+        self.announced = current
         if ns.db.announce then
             ns.Print(L.CHAT_NEXT, current.shortTitle, ns.GetMapName(current.mapID))
         end
@@ -228,7 +253,7 @@ function Nav:Finish()
     local wasActive = self.active
     self:SetActive(false)
     if self.provider then self.provider:Clear() end
-    self.shownSig, self.announcedKey = nil, nil
+    self.shownSig, self.announced = nil, nil
     setStatus("done")
     if wasActive then
         ns.Print(L.CHAT_DONE)
@@ -267,7 +292,7 @@ end
 function Nav:Stop()
     self:SetActive(false)
     if self.provider then self.provider:Clear() end
-    self.shownSig, self.announcedKey, self.pendingGuide = nil, nil, nil
+    self.shownSig, self.announced, self.pendingGuide = nil, nil, nil
     setStatus("idle")
 end
 
@@ -280,12 +305,9 @@ function Nav:Skip(stop)
     stop = stop or self:Current()
     if not stop or stop.skipped then return end
     for _, e in ipairs(stop.entries) do self.skipped[e.questID] = true end
-    for i, s in ipairs(self.route) do
-        if s == stop then table.remove(self.route, i); break end
-    end
-    stop.skipped = true
-    self.route[#self.route + 1] = stop
-    ns:Fire("ROUTE_CHANGED")
+    -- Re-plan the rest; skipping another stop keeps the current one first.
+    local current = self:Current()
+    self:Plan(current and current ~= stop and current.key or nil)
     self:Guide()
 end
 
@@ -323,6 +345,7 @@ end
 ns:RegisterEvent("QUEST_TURNED_IN", function(_, questID)
     Nav.skipped[questID] = nil
     if removeEntries(Nav.route, function(id) return id == questID end) then
+        Nav:UpdateLegs()
         ns:Fire("ROUTE_CHANGED")
         Nav:Guide()
     end

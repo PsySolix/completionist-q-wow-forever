@@ -337,10 +337,8 @@ function UI:Refresh()
     if not frame or not frame:IsShown() then return end
 
     local items = {}
-    local n = 0
     for i, stop in ipairs(Nav.route) do
         items[#items + 1] = { kind = "stop", stop = stop, index = i }
-        if not stop.skipped then n = n + 1 end
     end
     for _, q in ipairs(Nav.unlocated) do
         items[#items + 1] = { kind = "unlocated", quest = q }
@@ -348,13 +346,14 @@ function UI:Refresh()
     scrollBox:SetDataProvider(CreateDataProvider(items), ScrollBoxConstants.RetainScrollPosition)
     frame.Empty:SetShown(#items == 0)
 
-    local quests = Nav:QuestCount()
-    if #Nav.route == 0 then
-        frame.Summary:SetText(#Nav.unlocated > 0 and L.UNLOCATED_HEADER or L.EMPTY_TITLE)
+    local n, quests = Nav:Counts()
+    if n == 0 then
+        -- Nothing at all: the empty state says it; keep the header quiet.
+        frame.Summary:SetText((#Nav.route > 0 or #Nav.unlocated > 0) and L.SUMMARY:format(0, 0) or "")
     elseif Nav.total > 0 then
-        frame.Summary:SetText(L.SUMMARY_DIST:format(#Nav.route, quests, ns.FormatDistance(Nav.total)))
+        frame.Summary:SetText(L.SUMMARY_DIST:format(n, quests, ns.FormatDistance(Nav.total)))
     else
-        frame.Summary:SetText(L.SUMMARY:format(#Nav.route, quests))
+        frame.Summary:SetText(L.SUMMARY:format(n, quests))
     end
     frame.Status:SetText(statusText())
 

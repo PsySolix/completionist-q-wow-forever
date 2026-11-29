@@ -64,6 +64,14 @@ local function turnInPOI(id, mapID, x, y)
     table.insert(W.pois[mapID], { questID = id, x = x, y = y, isQuestStart = false })
 end
 
+-- Like the game: the quest leaves the log, then QUEST_TURNED_IN fires.
+local function turnIn(id)
+    for i, e in ipairs(W.log) do
+        if e.questID == id then table.remove(W.log, i); break end
+    end
+    W.fire("QUEST_TURNED_IN", id)
+end
+
 local function stopIDs(call)
     local out = {}
     for i, s in ipairs(call.stops) do out[i] = table.concat(s.handins, "+") end
@@ -184,15 +192,15 @@ T.describe("Navigator with Shortest Path Forever", function()
         local ns, spf = scenario()
         ns.Navigator:Start()
 
-        W.fire("QUEST_TURNED_IN", 2)
+        turnIn(2)
         T.eq(#spf.calls, 2)
         T.same(stopIDs(spf.calls[2]), { "3+4", "1" })
 
-        W.fire("QUEST_TURNED_IN", 3)
+        turnIn(3)
         T.same(stopIDs(spf.calls[3]), { "4", "1" }, "stop stays until both are handed in")
 
-        W.fire("QUEST_TURNED_IN", 4)
-        W.fire("QUEST_TURNED_IN", 1)
+        turnIn(4)
+        turnIn(1)
         T.eq(ns.Navigator.active, false)
         T.eq(ns.Navigator.status, "done")
         T.eq(spf.cancels, 1)
@@ -269,6 +277,28 @@ T.describe("Navigator edge cases", function()
         for _, line in ipairs(W.chat) do T.truthy(not line:find("done"), "no completion message") end
     end)
 
+    T.it("counts and distances exclude skipped stops and follow turn-ins", function()
+        local ns = setup()
+        quest(1, "A", true); turnInPOI(1, 10, 0.1, 0.0)   -- 100 yd
+        quest(2, "B", true); turnInPOI(2, 10, 0.3, 0.0)   -- +200
+        quest(3, "C", true); turnInPOI(3, 10, 0.6, 0.0)   -- +300
+        local nav = ns.Navigator
+        nav:Start()
+        T.near(nav.total, 600)
+        local stops, quests = nav:Counts()
+        T.eq(stops, 3); T.eq(quests, 3)
+
+        turnIn(2)                      -- A -> C directly: 100 + 500
+        T.near(nav.total, 600)
+        T.near(nav.route[2].leg, 500)
+
+        nav:Skip()                                        -- skip A; re-plan from player: C only
+        stops, quests = nav:Counts()
+        T.eq(stops, 1); T.eq(quests, 1)
+        T.near(nav.total, 600)
+        T.eq(nav.route[#nav.route].skipped, true)
+    end)
+
     T.it("starts with a chosen stop first", function()
         local ns, spf = setup()
         quest(1, "Far", true);  turnInPOI(1, 10, 0.9, 0.0)
@@ -289,8 +319,24 @@ T.describe("Navigator with built-in map pin", function()
 
         -- The player replaces the pin with their own; finishing must not remove it.
         W.userWaypoint = UiMapPoint.CreateFromCoordinates(10, 0.4, 0.4)
-        W.fire("QUEST_TURNED_IN", 1)
+        turnIn(1)
         T.truthy(W.userWaypoint, "player's own pin kept")
+    end)
+
+    T.it("does not re-announce a shared stop after one of its quests is handed in", function()
+        local ns = setup({ spf = false })
+        quest(1, "A", true); turnInPOI(1, 10, 0.25, 0.75)
+        quest(2, "B", true); turnInPOI(2, 10, 0.2501, 0.75)   -- same NPC
+        quest(3, "C", true); turnInPOI(3, 10, 0.9, 0.75)
+        ns.Navigator:Start()
+        turnIn(1)
+        local n = 0
+        for _, line in ipairs(W.chat) do if line:find("Next turn%-in") then n = n + 1 end end
+        T.eq(n, 1, "still at the same NPC")
+        turnIn(2)
+        n = 0
+        for _, line in ipairs(W.chat) do if line:find("Next turn%-in") then n = n + 1 end end
+        T.eq(n, 2, "moved on to C")
     end)
 
     T.it("announces the next stop once", function()
