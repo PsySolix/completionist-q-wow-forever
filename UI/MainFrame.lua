@@ -1,0 +1,411 @@
+-- Main window: the ordered list of stops plus Start / Skip / Recalculate.
+--
+-- Native look: ButtonFrameTemplate (portrait hidden), WowScrollBoxList with a
+-- MinimalScrollBar, UIPanelButtonTemplate buttons, MenuUtil context menus.
+-- Performance: created on first open; rows are pooled by the ScrollBox and set
+-- their scripts once; nothing runs while the window is hidden; the only timer
+-- is a 1 s distance ticker that exists only while the window is open and a
+-- route is running.
+
+local _, ns = ...
+local L = ns.L
+
+local UI = {}
+ns.UI = UI
+
+local Nav = ns.Navigator
+
+local WIDTH, HEIGHT = 340, 440
+local ROW_HEIGHT = 40
+local TURNIN_ATLAS = "QuestTurnin"
+
+local frame, scrollBox, ticker
+local hasTurninAtlas
+
+-------------------------------------------------------------------------------
+-- Helpers
+-------------------------------------------------------------------------------
+
+local function zoneLine(stop, liveDistance)
+    local zone = ns.GetMapName(stop.zoneID or stop.mapID)
+    local dist = liveDistance or stop.leg
+    if stop.skipped then
+        return L.SKIPPED .. "  ·  " .. zone
+    elseif dist then
+        return zone .. "  ·  " .. ns.FormatDistance(dist)
+    elseif Nav.start and stop.continent ~= Nav.start.continent then
+        return zone .. "  ·  " .. L.OTHER_CONTINENT
+    end
+    return zone
+end
+
+local function difficultyColor(level)
+    if level and GetQuestDifficultyColor then
+        local c = GetQuestDifficultyColor(level)
+        if c then return c end
+    end
+    return NORMAL_FONT_COLOR
+end
+
+local SOURCE_TEXT = {
+    poi = L.SOURCE_POI, db = L.SOURCE_DB, start = L.SOURCE_START, waypoint = L.SOURCE_WAYPOINT,
+}
+
+-------------------------------------------------------------------------------
+-- Rows (scripts are shared functions, set once per pooled frame)
+-------------------------------------------------------------------------------
+
+local function Row_OnEnter(row)
+    local data = row.data
+    GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+    if data.kind == "unlocated" then
+        GameTooltip_SetTitle(GameTooltip, data.quest.title or "?")
+        GameTooltip_AddNormalLine(GameTooltip, L.UNLOCATED_HINT, true)
+        GameTooltip:Show()
+        return
+    end
+    local stop = data.stop
+    GameTooltip_SetTitle(GameTooltip, ns.GetMapName(stop.mapID) ..
+        ("  |cff9d9d9d%.1f, %.1f|r"):format(stop.mapX * 100, stop.mapY * 100))
+    for _, e in ipairs(stop.entries) do
+        local c = difficultyColor(e.level)
+        GameTooltip:AddLine(("[%d] %s"):format(e.level or 0, e.title or "?"), c.r, c.g, c.b)
+    end
+    if SOURCE_TEXT[stop.source] then
+        GameTooltip_AddBlankLineToTooltip(GameTooltip)
+        GameTooltip_AddDisabledLine(GameTooltip, SOURCE_TEXT[stop.source], true)
+    end
+    GameTooltip_AddInstructionLine(GameTooltip, L.CLICK_HINT)
+    GameTooltip:Show()
+end
+
+local function OpenMenu(row)
+    local stop = row.data.stop
+    MenuUtil.CreateContextMenu(row, function(_, root)
+        root:CreateTitle(stop.shortTitle)
+        if stop ~= Nav:Current() then
+            root:CreateButton(L.MENU_GO_NEXT, function() Nav:GoNext(stop) end)
+        end
+        if stop.skipped then
+            root:CreateButton(L.MENU_UNSKIP, function() Nav:Unskip(stop) end)
+        else
+            root:CreateButton(L.MENU_SKIP, function() Nav:Skip(stop) end)
+        end
+        if OpenWorldMap then
+            local showMap = root:CreateButton(L.MENU_SHOW_MAP, function() OpenWorldMap(stop.mapID) end)
+            if InCombatLockdown() then showMap:SetEnabled(false) end
+        end
+    end)
+end
+
+local function Row_OnClick(row, button)
+    if row.data.kind ~= "stop" then return end
+    if button == "RightButton" then
+        OpenMenu(row)
+    elseif not Nav.active then
+        Nav:Start(row.data.stop.key)
+    elseif row.data.stop ~= Nav:Current() then
+        Nav:GoNext(row.data.stop)
+    end
+end
+
+local function Row_Build(row)
+    row:SetHeight(ROW_HEIGHT)
+
+    row.Current = row:CreateTexture(nil, "BACKGROUND")
+    row.Current:SetAllPoints()
+    row.Current:SetColorTexture(1, 0.82, 0, 0.07)
+
+    row.Accent = row:CreateTexture(nil, "ARTWORK")
+    row.Accent:SetPoint("TOPLEFT", 0, -3)
+    row.Accent:SetPoint("BOTTOMLEFT", 0, 3)
+    row.Accent:SetWidth(2)
+    row.Accent:SetColorTexture(1, 0.82, 0, 0.9)
+
+    local hl = row:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints()
+    hl:SetColorTexture(1, 1, 1, 0.06)
+
+    row.Index = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    row.Index:SetPoint("LEFT", 6, 0)
+    row.Index:SetWidth(22)
+    row.Index:SetJustifyH("CENTER")
+
+    row.Icon = row:CreateTexture(nil, "OVERLAY")
+    row.Icon:SetSize(18, 18)
+    row.Icon:SetPoint("CENTER", row.Index, "CENTER")
+    if hasTurninAtlas then
+        row.Icon:SetAtlas(TURNIN_ATLAS)
+    else
+        row.Icon:SetTexture("Interface\\GossipFrame\\ActiveQuestIcon")
+    end
+
+    row.Title = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    row.Title:SetPoint("TOPLEFT", 36, -7)
+    row.Title:SetPoint("RIGHT", -8, 0)
+    row.Title:SetJustifyH("LEFT")
+    row.Title:SetWordWrap(false)
+
+    row.Sub = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    row.Sub:SetPoint("TOPLEFT", row.Title, "BOTTOMLEFT", 0, -3)
+    row.Sub:SetPoint("RIGHT", -8, 0)
+    row.Sub:SetJustifyH("LEFT")
+    row.Sub:SetWordWrap(false)
+
+    row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    row:SetScript("OnEnter", Row_OnEnter)
+    row:SetScript("OnLeave", GameTooltip_Hide)
+    row:SetScript("OnClick", Row_OnClick)
+    row.built = true
+end
+
+local function Row_Init(row, data)
+    if not row.built then Row_Build(row) end
+    row.data = data
+
+    if data.kind == "unlocated" then
+        row.Current:Hide(); row.Accent:Hide(); row.Icon:Hide()
+        row.Index:Show(); row.Index:SetText("?")
+        row.Index:SetTextColor(GRAY_FONT_COLOR:GetRGB())
+        row.Title:SetText(data.quest.title or "?")
+        row.Title:SetTextColor(GRAY_FONT_COLOR:GetRGB())
+        row.Sub:SetText(L.UNLOCATED_HEADER)
+        row:SetAlpha(1)
+        return
+    end
+
+    local stop = data.stop
+    local isCurrent = Nav.active and stop == Nav:Current()
+    row.Current:SetShown(isCurrent)
+    row.Accent:SetShown(isCurrent)
+    row.Icon:SetShown(isCurrent)
+    row.Index:SetShown(not isCurrent)
+    row.Index:SetText(stop.skipped and "–" or data.index)
+    row.Index:SetTextColor((stop.skipped and GRAY_FONT_COLOR or NORMAL_FONT_COLOR):GetRGB())
+    row.Title:SetText(stop.title)
+    row.Title:SetTextColor((isCurrent and NORMAL_FONT_COLOR or HIGHLIGHT_FONT_COLOR):GetRGB())
+    row.Sub:SetText(zoneLine(stop))
+    row:SetAlpha(stop.skipped and 0.55 or 1)
+end
+
+-------------------------------------------------------------------------------
+-- Frame
+-------------------------------------------------------------------------------
+
+local function savePosition()
+    local point, _, relativePoint, x, y = frame:GetPoint()
+    ns.db.point = { point, relativePoint, x, y }
+end
+
+local function restorePosition()
+    frame:ClearAllPoints()
+    local p = ns.db.point
+    if p then
+        frame:SetPoint(p[1], UIParent, p[2], p[3], p[4])
+    else
+        frame:SetPoint("RIGHT", UIParent, "RIGHT", -120, 40)
+    end
+end
+
+local function makeButton(label, tooltip, onClick)
+    local b = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+    b:SetText(label)
+    b:SetHeight(22)
+    b:SetScript("OnClick", onClick)
+    if tooltip then
+        b:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip_SetTitle(GameTooltip, label)
+            GameTooltip_AddNormalLine(GameTooltip, tooltip, true)
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", GameTooltip_Hide)
+    end
+    return b
+end
+
+local function create()
+    hasTurninAtlas = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(TURNIN_ATLAS) ~= nil
+
+    frame = CreateFrame("Frame", "CompletionistQFrame", UIParent, "ButtonFrameTemplate")
+    ButtonFrameTemplate_HidePortrait(frame)
+    frame:SetTitle(L.FRAME_TITLE)
+    frame:SetSize(WIDTH, HEIGHT)
+    frame:SetFrameStrata("MEDIUM")
+    frame:SetToplevel(true)
+    frame:SetClampedToScreen(true)
+    frame:SetMovable(true)
+    frame:EnableMouse(true)
+    frame:RegisterForDrag("LeftButton")
+    frame:SetScript("OnDragStart", frame.StartMoving)
+    frame:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        self:SetUserPlaced(false)   -- we save the position ourselves
+        savePosition()
+    end)
+    frame:Hide()
+    tinsert(UISpecialFrames, frame:GetName())   -- Escape closes it
+
+    -- Header: summary + status
+    frame.Summary = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    frame.Summary:SetPoint("TOPLEFT", 14, -32)
+    frame.Summary:SetPoint("RIGHT", -14, 0)
+    frame.Summary:SetJustifyH("LEFT")
+
+    frame.Status = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    frame.Status:SetPoint("TOPLEFT", frame.Summary, "BOTTOMLEFT", 0, -4)
+    frame.Status:SetPoint("RIGHT", -14, 0)
+    frame.Status:SetJustifyH("LEFT")
+    frame.Status:SetWordWrap(false)
+
+    frame.Inset:ClearAllPoints()
+    frame.Inset:SetPoint("TOPLEFT", 4, -66)
+    frame.Inset:SetPoint("BOTTOMRIGHT", -6, 30)
+
+    -- List
+    scrollBox = CreateFrame("Frame", nil, frame.Inset, "WowScrollBoxList")
+    scrollBox:SetPoint("TOPLEFT", 3, -3)
+    scrollBox:SetPoint("BOTTOMRIGHT", -20, 3)
+    local scrollBar = CreateFrame("EventFrame", nil, frame.Inset, "MinimalScrollBar")
+    scrollBar:SetPoint("TOPLEFT", scrollBox, "TOPRIGHT", 6, -2)
+    scrollBar:SetPoint("BOTTOMLEFT", scrollBox, "BOTTOMRIGHT", 6, 2)
+
+    local view = CreateScrollBoxListLinearView(2, 2, 0, 0, 1)
+    view:SetElementExtent(ROW_HEIGHT)
+    view:SetElementInitializer("Button", Row_Init)
+    ScrollUtil.InitScrollBoxListWithScrollBar(scrollBox, scrollBar, view)
+    ScrollUtil.AddManagedScrollBarVisibilityBehavior(scrollBox, scrollBar)
+
+    -- Empty state
+    frame.Empty = CreateFrame("Frame", nil, frame.Inset)
+    frame.Empty:SetAllPoints()
+    local emptyTitle = frame.Empty:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    emptyTitle:SetPoint("CENTER", 0, 18)
+    emptyTitle:SetText(L.EMPTY_TITLE)
+    local emptyBody = frame.Empty:CreateFontString(nil, "OVERLAY", "GameFontDisable")
+    emptyBody:SetPoint("TOP", emptyTitle, "BOTTOM", 0, -8)
+    emptyBody:SetText(L.EMPTY_BODY)
+    emptyBody:SetJustifyH("CENTER")
+
+    -- Footer buttons
+    local bw = (WIDTH - 6 - 8 - 2 * 4) / 3
+    frame.StartButton = makeButton(L.START, nil, function() Nav:Toggle() end)
+    frame.StartButton:SetPoint("BOTTOMLEFT", 6, 5)
+    frame.StartButton:SetWidth(bw)
+    frame.SkipButton = makeButton(L.SKIP, L.SKIP_TIP, function() Nav:Skip() end)
+    frame.SkipButton:SetPoint("LEFT", frame.StartButton, "RIGHT", 4, 0)
+    frame.SkipButton:SetWidth(bw)
+    frame.RecalcButton = makeButton(L.RECALCULATE, L.RECALCULATE_TIP, function() Nav:Recalculate() end)
+    frame.RecalcButton:SetPoint("LEFT", frame.SkipButton, "RIGHT", 4, 0)
+    frame.RecalcButton:SetWidth(bw)
+
+    frame:SetScript("OnShow", function()
+        PlaySound(SOUNDKIT.IG_QUEST_LOG_OPEN)
+        local changed = ns.QuestScanner:Scan()
+        if not Nav.active then
+            Nav:Plan()               -- fires ROUTE_CHANGED -> Refresh
+        else
+            if changed then ns:Fire("READY_CHANGED") end
+            UI:Refresh()
+        end
+    end)
+    frame:SetScript("OnHide", function()
+        PlaySound(SOUNDKIT.IG_QUEST_LOG_CLOSE)
+        UI:UpdateTicker()
+    end)
+
+    UI:ApplyScale()
+    restorePosition()
+end
+
+-------------------------------------------------------------------------------
+-- Refresh
+-------------------------------------------------------------------------------
+
+local function statusText()
+    local s = Nav.status
+    if s == "guiding" and Nav.provider then return L.STATUS_GUIDING:format(Nav.provider.label) end
+    if s == "lost" then return "|cffff8040" .. L.STATUS_LOST .. "|r" end
+    if s == "combat" then return L.STATUS_COMBAT end
+    if s == "noprovider" then return "|cffff4040" .. L.STATUS_NO_PROVIDER .. "|r" end
+    if s == "done" and #Nav.route == 0 then return L.ROUTE_DONE end
+    local p = ns.Waypoints:Get()
+    return p and (L.STATUS_IDLE .. "  ·  " .. p.label) or L.STATUS_NO_PROVIDER
+end
+
+function UI:Refresh()
+    if not frame or not frame:IsShown() then return end
+
+    local items = {}
+    local n = 0
+    for i, stop in ipairs(Nav.route) do
+        items[#items + 1] = { kind = "stop", stop = stop, index = i }
+        if not stop.skipped then n = n + 1 end
+    end
+    for _, q in ipairs(Nav.unlocated) do
+        items[#items + 1] = { kind = "unlocated", quest = q }
+    end
+    scrollBox:SetDataProvider(CreateDataProvider(items), ScrollBoxConstants.RetainScrollPosition)
+    frame.Empty:SetShown(#items == 0)
+
+    local quests = Nav:QuestCount()
+    if #Nav.route == 0 then
+        frame.Summary:SetText(#Nav.unlocated > 0 and L.UNLOCATED_HEADER or L.EMPTY_TITLE)
+    elseif Nav.total > 0 then
+        frame.Summary:SetText(L.SUMMARY_DIST:format(#Nav.route, quests, ns.FormatDistance(Nav.total)))
+    else
+        frame.Summary:SetText(L.SUMMARY:format(#Nav.route, quests))
+    end
+    frame.Status:SetText(statusText())
+
+    frame.StartButton:SetText(Nav.active and L.STOP or L.START)
+    frame.StartButton:SetEnabled(Nav.active or n > 0)
+    frame.SkipButton:SetEnabled(Nav.active and Nav:Current() ~= nil)
+    frame.RecalcButton:SetEnabled(#Nav.route > 0 or #Nav.unlocated > 0)
+
+    self:UpdateTicker()
+end
+
+-- Live distance to the current stop, only while it can be seen.
+local function tick()
+    local current = Nav:Current()
+    if not current then return end
+    local d = Nav.Distance(ns.GetPlayerPoint(), current)
+    scrollBox:ForEachFrame(function(row)
+        if row.data and row.data.stop == current then
+            row.Sub:SetText(zoneLine(current, d))
+        end
+    end)
+end
+
+function UI:UpdateTicker()
+    local want = frame and frame:IsShown() and Nav.active and Nav:Current() ~= nil
+    if want and not ticker then
+        ticker = C_Timer.NewTicker(1, tick)
+        tick()
+    elseif not want and ticker then
+        ticker:Cancel()
+        ticker = nil
+    end
+end
+
+function UI:ApplyScale()
+    if frame then frame:SetScale(ns.db.scale or 1) end
+end
+
+function UI:IsShown()
+    return frame ~= nil and frame:IsShown()
+end
+
+function UI:Toggle()
+    if not frame then create() end
+    frame:SetShown(not frame:IsShown())
+end
+
+function UI:Show()
+    if not frame then create() end
+    frame:Show()
+end
+
+ns:On("ROUTE_CHANGED", function() UI:Refresh() end)
+ns:On("STATUS_CHANGED", function() UI:Refresh() end)

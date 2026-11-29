@@ -1,0 +1,60 @@
+# In-game test plan (WoW: Forever client)
+
+The code is unit-tested outside the game. Everything below needs the real client. Report anything odd with the output of `/cq ready`, plus a screenshot.
+
+## Setup
+
+1. Copy (or symlink) this repo folder to `World of Warcraft/_forever_/Interface/AddOns/CompletionistQ`. The folder name must be `CompletionistQ` to match the TOC. Check the client folder name on your install.
+2. Run once with **only** Completionist Q enabled, then again with Shortest Path Forever, then with TomTom.
+3. Enable Lua errors: `/console scriptErrors 1` (or use BugSack).
+
+## 1. Loading
+
+- [ ] The addon list shows "Completionist Q" under the *Quests* category, with the map icon, and is not marked out of date (Interface 16001).
+- [ ] No Lua errors at login or on `/reload`.
+- [ ] The minimap addon drawer has an entry. Hover shows the ready count. Click toggles the window; right-click opens settings.
+
+## 2. Scanner and locator (main VERIFY items)
+
+Have at least 3 completed quests in the log, ideally in two zones, two of them at the same NPC.
+- [ ] `/cq ready` lists exactly the completed quests. Each shows a zone, coordinates and a source in brackets.
+- [ ] Note how many say `[poi]` vs `[start]` / `[waypoint]` / `?`. `poi` is expected for most. Anything else means the live API didn't give a turn-in point, which tells us how much the bundled data is needed.
+- [ ] Coordinates match the "?" turn-in icon on the world map.
+- [ ] Repeat with a turn-in in a city (sub-map) and inside a cave if possible.
+
+## 3. Window and UI
+
+- [ ] `/cq` opens the window: title, summary line ("3 stops · 4 quests · ~1.2k yd"), status line, list, three buttons.
+- [ ] Rows are readable, with no overlapping text. Long quest names truncate cleanly.
+- [ ] Two quests at one NPC show as one row ("Quest A +1 more"). The tooltip lists both with level colours.
+- [ ] Quests without a location appear at the bottom with "?" and "No known location".
+- [ ] With nothing completed, the empty state shows and Start is disabled.
+- [ ] Drag to move, `/reload`: position is kept. Escape closes. The scale setting works.
+- [ ] Open and close during combat: no errors.
+
+## 4. Guidance with Shortest Path Forever
+
+- [ ] Start route: SPF shows "Stop 1 of N", numbered pins, and a route line through the stops in the same order as the window.
+- [ ] Arriving at a stop does **not** skip it (stops are held). Turn in: the route moves to the next stop within about a second.
+- [ ] At a shared NPC, turning in one of two quests keeps the stop. Turning in the second advances.
+- [ ] The game's own "?" pins for routed quests are hidden while the route is drawn (SPF `handins`).
+- [ ] Complete a new quest mid-route: it gets inserted, and the current stop stays first.
+- [ ] Skip: the current stop goes to the bottom (dimmed) and SPF moves on. Recalculate brings it back.
+- [ ] Clear the journey from SPF's own tracker: the status line says guidance was cleared, and Start resumes.
+- [ ] Start a route while in combat: the status says "Waiting for combat to end…" and guidance starts after combat.
+- [ ] The last turn-in prints "All turn-ins done." and SPF's route is cleared.
+
+## 5. Guidance without SPF
+
+- [ ] TomTom only: the arrow points to the current stop and moves on after the turn-in. No stray TomTom waypoints remain after Stop.
+- [ ] Neither addon: the built-in map pin and super-track arrow are set. Placing your own map pin, then finishing the route, keeps your pin.
+
+## 6. Reload and resume
+
+- [ ] With a route running, `/reload`: after about 3 s it resumes ("Resume route after reload" setting on).
+- [ ] With the setting off, it does not resume.
+
+## 7. Performance
+
+- [ ] With the window closed and no route running, `/cq` should cost nothing. Check with an addon CPU profiler, or `/run UpdateAddOnMemoryUsage() print(GetAddOnMemoryUsage("CompletionistQ"))` before and after a few minutes of questing. Memory should stay flat.
+- [ ] Looting quest items quickly (QUEST_LOG_UPDATE storm) during a route causes no hitching.

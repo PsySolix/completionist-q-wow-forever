@@ -1,0 +1,11 @@
+package-as: CompletionistQ
+
+enable-nolib-creation: no
+
+ignore:
+  - tests
+  - tools
+  - docs
+  - .github
+  - .luacheckrc
+  - README.md

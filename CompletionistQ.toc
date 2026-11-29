@@ -1,0 +1,29 @@
+## Interface: 16001
+## Title: Completionist Q
+## Notes: Plans one short route through all your quest turn-ins and guides you stop by stop.
+## Author: PsySolix
+## Version: @project-version@
+## Category: Quests
+## IconTexture: Interface\Icons\INV_Misc_Map_01
+## AddonCompartmentFunc: CompletionistQ_OnAddonCompartmentClick
+## AddonCompartmentFuncOnEnter: CompletionistQ_OnAddonCompartmentEnter
+## AddonCompartmentFuncOnLeave: CompletionistQ_OnAddonCompartmentLeave
+## SavedVariables: CompletionistQDB
+## SavedVariablesPerCharacter: CompletionistQCharDB
+## OptionalDeps: ShortestPathForever, TomTom
+## X-License: GPL-3.0-or-later
+## X-Website: https://github.com/PsySolix/completionist-q-wow-forever
+
+Locales\enUS.lua
+Core\Init.lua
+
+Data\TurnIns.lua
+
+Modules\RoutePlanner.lua
+Modules\QuestScanner.lua
+Modules\TurnInLocator.lua
+Modules\Waypoints.lua
+Modules\Navigator.lua
+
+UI\MainFrame.lua
+UI\Settings.lua
