@@ -4,9 +4,9 @@ The code is unit-tested outside the game. Everything below needs the real client
 
 ## Setup
 
-1. Copy (or symlink) this repo folder to `World of Warcraft/_forever_/Interface/AddOns/CompletionistQ`. The folder name must be `CompletionistQ` to match the TOC. Check the client folder name on your install.
-2. Run once with **only** Completionist Q enabled, then again with Shortest Path Forever, then with TomTom.
-3. Enable Lua errors: `/console scriptErrors 1` (or use BugSack).
+Install the addon without CurseForge, switch it on and turn on Lua errors as described in the README: [Install and test without CurseForge](../README.md#install-and-test-without-curseforge).
+
+Run the whole checklist with **only Completionist Q** enabled, then repeat the route sections with Shortest Path Forever, with TomTom, and with QuestieDB (and Questie) enabled. Switch addons at the character select screen.
 
 ## 1. Loading
 

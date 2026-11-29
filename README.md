@@ -61,6 +61,44 @@ Guidance providers, picked automatically (or chosen in Settings):
 - `/cq report` opens a selectable snapshot (versions, providers, every ready quest with where its location came from, the planned route) to paste into a bug report. It contains no character name.
 - `/cq start | stop | skip | recalc | config | version`
 
+## Install and test without CurseForge
+
+You do not need CurseForge, a release or the packager to try the addon. It only has to sit in the game's AddOns folder in a folder called exactly `CompletionistQ`, so that `AddOns/CompletionistQ/CompletionistQ.toc` exists.
+
+**1. Find the AddOns folder.** On the live WoW: Forever client it is `World of Warcraft/_forever_/Interface/AddOns/` (`_classic_beta_` on the beta; this is what Shortest Path Forever's README says too). If you are not sure where the game is installed, open the Battle.net app, pick the game, then Options → Show in Explorer.
+
+**2. Put the files there.** Pick one:
+
+| Way | Steps |
+|---|---|
+| **Download from GitHub** | Repository page → Code → Download ZIP (sign in first: the repository is private). Unzip it, rename the folder `completionist-q-wow-forever-<branch>` to `CompletionistQ`, and move it into AddOns. Make sure there is no extra folder level. |
+| **Clone with git** (best for testing a lot) | In the AddOns folder: `git clone https://github.com/PsySolix/completionist-q-wow-forever.git CompletionistQ` (you will be asked to sign in). Update later with `git pull`, then `/reload` in game. |
+| **Clean zip from a checkout** | `git archive --prefix=CompletionistQ/ --format=zip -o CompletionistQ.zip HEAD`, then unzip it into AddOns. Only the addon files are included (no tests, tools or docs). It contains what is committed, so commit first. |
+| **Packaged zip from GitHub** | Actions tab → *Package (no upload)* → Run workflow → download the `CompletionistQ` artifact and unzip it into AddOns. The version number is filled in. Or push a tag such as `v0.1.0-beta1`: the *Release* workflow tests and packages it and attaches the zip to a GitHub release. It skips CurseForge while no project ID and token are set up. |
+| **Symlink (developing)** | Point AddOns/CompletionistQ at your checkout so edits show up after `/reload`. macOS/Linux: `ln -s /path/to/checkout "/path/to/AddOns/CompletionistQ"`. Windows: `mklink /J "C:\...\AddOns\CompletionistQ" "C:\path\to\checkout"`. |
+
+**3. Switch it on.** Start the game (or `/reload` if it is running). At the character select screen open AddOns and tick *Completionist Q*. If it is marked out of date, tick *Load out of date AddOns*: the TOC says interface 16001, the build the addon was written against. See which one your client is with `/dump (select(4, GetBuildInfo()))`.
+
+**4. First checks.** Turn on Lua errors with `/console scriptErrors 1`, then:
+
+- `/cq version` prints `dev` for an unpackaged copy, or the version for a packaged zip.
+- `/cq` opens the window. `/cq ready` lists your finished quests with where each turn-in location came from.
+- `/cq report` opens a copyable snapshot. Paste it into a bug report.
+- Then the checklist in [docs/TESTING.md](docs/TESTING.md).
+
+**5. Try each guidance method.** Shortest Path Forever, TomTom and QuestieDB are all optional. At the character select screen, switch them off and on in the AddOns list and run the same route again:
+
+| Enabled | What to expect |
+|---|---|
+| only Completionist Q | the built-in map pin and arrow; locations from the game's quest markers |
+| + TomTom | an arrow to the current stop |
+| + Shortest Path Forever | the whole route with numbered pins, flights and boats |
+| + QuestieDB (and Questie) | quests without a quest marker get a location from QuestieDB: `/cq ready` shows `[questiedb]` |
+
+**Reset.** Settings are saved when you log out. To start clean, close the game and delete `WTF/Account/<ACCOUNT>/SavedVariables/CompletionistQ.lua` (shared settings) and `WTF/Account/<ACCOUNT>/<Realm>/<Character>/SavedVariables/CompletionistQ.lua` (the route to resume).
+
+**Without the game.** The logic is tested outside it: `python3 tools/run_tests.py` (needs `pip install lupa`) or `lua5.1 tests/run.lua`. That covers planning, the flow from quest log to guidance, event ordering and the UI code against a fake client, but not how it looks or feels: only the game can tell you that.
+
 ## Design notes
 
 **Performance**

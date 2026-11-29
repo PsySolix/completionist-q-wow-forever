@@ -67,14 +67,10 @@ Check each slug against the project's CurseForge URL first: a slug CurseForge do
 
 ## Manual upload (fallback)
 
-1. Download the zip from the GitHub release, or build it locally:
-   ```
-   curl -s https://raw.githubusercontent.com/BigWigsMods/packager/master/release.sh | bash -s -- -d -z
-   ```
-   This writes `.release/CompletionistQ/`. Zip that folder so the zip contains `CompletionistQ/CompletionistQ.toc`.
+1. Get the zip: from the GitHub release, or from the *Package (no upload)* workflow's artifact (Actions tab). Those carry the version number. (`git archive --prefix=CompletionistQ/ --format=zip -o CompletionistQ.zip HEAD` also works and needs nothing installed, but the version then reads `dev`.) The zip must contain `CompletionistQ/CompletionistQ.toc`.
 2. On the project page, open **Files → Upload File**.
 3. Choose the zip, release type, and the **WoW Forever** game version. Add a changelog and submit.
 
 ## Test before publishing
 
-Install locally first: copy the repository folder, or the packaged `.release/CompletionistQ`, to `World of Warcraft/_forever_/Interface/AddOns/CompletionistQ`. Then work through `docs/TESTING.md`. Replace the preview renders in `docs/screenshots/` with real in-game screenshots before using them on CurseForge.
+Install it locally first, without CurseForge: see [Install and test without CurseForge](../README.md#install-and-test-without-curseforge), then work through [TESTING.md](TESTING.md). Replace the preview renders in `docs/screenshots/` with real in-game screenshots before using them on CurseForge.
