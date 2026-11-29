@@ -290,6 +290,9 @@ function Nav:Guide(force)
         else
             self.pendingGuide = nil
             self.refusal = reason
+            if self.status ~= "refused" then   -- once per refusal, not on every retry
+                ns.Print(L.CHAT_REFUSED, provider.label, reason and (" " .. L.STATUS_REFUSED_WHY:format(tostring(reason))) or "")
+            end
             setStatus("refused")
         end
         return

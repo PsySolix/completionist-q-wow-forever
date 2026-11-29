@@ -74,4 +74,4 @@ Have at least 3 completed quests in the log, ideally in two zones, two of them a
 
 ## 8. Real screenshots
 
-- [ ] Take in-game screenshots of the same scenes as `docs/screenshots/` (route, preview, tooltip, menu, empty, guidance cleared, settings, compartment, chat). Replace the preview renders with them, and drop the "Preview renders" note from the README.
+- [ ] Take in-game screenshots of the same scenes as `docs/screenshots/` (route, preview, tooltip, menu, empty, guidance cleared, only skipped stops left, route refused, report, settings, compartment, chat). Replace the preview renders with them, and drop the "Preview renders" note from the README.

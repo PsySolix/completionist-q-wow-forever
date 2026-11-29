@@ -88,6 +88,9 @@ PLAIN = {
     "UI-QuestTitleHighlight": ["QUESTFRAME/UI-QuestTitleHighlight.PNG"],
     "Cursor-Point": ["CURSOR/Point.PNG"],
 }
+# InputScrollFrameTemplate border (InputBoxTemplates.xml: Interface\Common\Common-Input-Border-*)
+for _part in ("TL", "T", "TR", "L", "M", "R", "BL", "B", "BR"):
+    PLAIN["Common-Input-Border-" + _part] = ["COMMON/Common-Input-Border-%s.PNG" % _part]
 
 # Atlas members to crop: (atlas name, AtlasInfo file key). Names are as the
 # templates use them; the file key picks the 2x sheet where there is one.

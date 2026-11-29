@@ -92,3 +92,9 @@ html, body {
 /* ---- Chat frame ---- */
 .chat-line { position: relative; white-space: pre; font-family: 'Archivo Narrow', 'Arial Narrow', Arial, sans-serif;
   font-size: 14px; line-height: 16px; color: #fff; text-shadow: 1px 1px 0 #000; }
+
+/* ---- EditBox (InputScrollFrameTemplate) with ChatFontNormal, all text selected ---- */
+.editbox { position: absolute; left: 0; top: 0; white-space: pre-wrap; overflow-wrap: anywhere;
+  font-family: 'Archivo Narrow', 'Arial Narrow', Arial, sans-serif; font-size: 14px; line-height: 16px;
+  color: #fff; text-shadow: 1px 1px 0 #000; }
+.editbox .sel { background: rgba(140, 170, 255, 0.42); padding: 1px 0; -webkit-box-decoration-break: clone; box-decoration-break: clone; }

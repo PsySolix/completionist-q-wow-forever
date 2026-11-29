@@ -144,10 +144,15 @@ function nineSlice(L, x, y, w, h) {
   return html;
 }
 
-// NineSliceLayouts.lua
+// NineSliceLayouts.lua. The left pieces are offset by LEFT_RAIL_SHIFT: the
+// layout's x -8 was made for the final 10.0 corner art, whose left rail sits
+// further in; on the 10.0 beta art available here the rail would land 3 units
+// outside the frame and leave a gap before the Bg (x 7) and Inset (x 9) that
+// HidePortrait uses. Shifted, the rail meets them as on the right side.
+const LEFT_RAIL_SHIFT = 5;
 const LAYOUT_BUTTONFRAME_NOPORTRAIT = {
-  TL: ['UI-Frame-Metal-CornerTopLeft', -8, 16], TR: ['UI-Frame-Metal-CornerTopRight', 4, 16],
-  BL: ['UI-Frame-Metal-CornerBottomLeft', -8, -3], BR: ['UI-Frame-Metal-CornerBottomRight', 4, -3],
+  TL: ['UI-Frame-Metal-CornerTopLeft', -8 + LEFT_RAIL_SHIFT, 16], TR: ['UI-Frame-Metal-CornerTopRight', 4, 16],
+  BL: ['UI-Frame-Metal-CornerBottomLeft', -8 + LEFT_RAIL_SHIFT, -3], BR: ['UI-Frame-Metal-CornerBottomRight', 4, -3],
   T: ['_UI-Frame-Metal-EdgeTop'], B: ['_UI-Frame-Metal-EdgeBottom'],
   L: ['!UI-Frame-Metal-EdgeLeft'], R: ['!UI-Frame-Metal-EdgeRight'],
 };
@@ -221,13 +226,7 @@ function renderWindow(state, scene, fx, fy, opts = {}) {
   const { W, H, inset, box } = g;
   let html = `<div class="ui" id="window">`;
 
-  // ButtonFrameBaseTemplate Bg (UI-Background-Rock, BOTTOMRIGHT -2,2) and
-  // TopTileStreaks (TOPRIGHT -2,-21). HidePortrait moves both to x 7, sized for
-  // the final 10.0 border art; the 10.0 beta border art available here has a
-  // thinner left rail, so they start at x 2 (the portrait-mode value) to meet it.
-  const BGX = 2;
-  html += tex('UI-Background-Rock', fx + BGX, fy + 21, W - 2 - BGX, H - 23, { tile: 'xy', tileW: 512, tileH: 512 });
-  html += tex('_UI-Frame-TopTileStreaks', fx + BGX, fy + 21, W - 2 - BGX, art('_UI-Frame-TopTileStreaks').h, { tile: 'x' });
+  html += frameBackground(fx, fy, W, H);
 
   // Inset (InsetFrameTemplate: UI-Background-Marble tiled + inner nine-slice)
   html += tex('UI-Background-Marble', inset.x, inset.y, inset.w, inset.h, { tile: 'xy', tileW: 256, tileH: 256 });
@@ -262,10 +261,19 @@ function renderWindow(state, scene, fx, fy, opts = {}) {
       const cx = R.indexLeft + R.indexW / 2, cy = rg.h / 2;
       html += tex('QuestTurnin', cx - R.iconSize / 2, cy - R.iconSize / 2, R.iconSize, R.iconSize);
     }
-    const tw = box.w + R.right - R.titleLeft;
+    // Title (TOPLEFT titleLeft,titleTop) ends moreGap left of "+N more"
+    // (GameFontDisableSmall, TOPRIGHT moreRight,moreTop), so the title is the
+    // one that truncates. An empty "+N more" has no width; the gap remains.
     const ty = -R.titleTop;
-    html += fontString(r.title || '', R.titleLeft, ty, { w: tw, color: rgb(r.titleColor || [1, 1, 1]), ellipsis: true });
-    html += fontString(r.sub || '', R.titleLeft, ty + 12 + R.subGap, { font: 'f10', w: tw, color: 'rgb(127,127,127)', ellipsis: true });
+    const moreRight = R.moreRight !== undefined ? R.moreRight : R.right;
+    const moreTop = R.moreTop !== undefined ? R.moreTop : R.titleTop;
+    html += `<div class="abs" style="left:${px(R.titleLeft)};top:${px(ty)};right:${px(-moreRight)};height:12px;display:flex;align-items:flex-start">`;
+    html += `<div class="fs f12 shadow ellipsis" style="position:relative;flex:0 1 auto;min-width:0;color:${rgb(r.titleColor || [1, 1, 1])}">${wowText(r.title || '')}</div>`;
+    html += `<div style="flex:1 1 0"></div>`;
+    html += `<div class="fs f10 shadow" style="position:relative;flex:none;margin-left:${px(R.moreGap || 0)};margin-top:${px(R.titleTop - moreTop)};color:rgb(127,127,127)">${wowText(r.more || '')}</div>`;
+    html += '</div>';
+    const subW = box.w + R.right - R.titleLeft;
+    html += fontString(r.sub || '', R.titleLeft, ty + 12 + R.subGap, { font: 'f10', w: subW, color: 'rgb(127,127,127)', ellipsis: true });
     html += '</div>';
   });
   html += '</div>';
@@ -275,24 +283,8 @@ function renderWindow(state, scene, fx, fy, opts = {}) {
   const n = g.rows.length;
   const extent = n ? L.list.padTop + n * L.list.rowH + (n - 1) * L.list.spacing + L.list.padBottom : 0;
   if (extent > box.h) {
-    const bx = box.x + box.w + 6, by = box.y + 2, bh = box.h - 4; // TOPLEFT scrollBox.TOPRIGHT +6,-2 / BOTTOMLEFT +6,+2
-    const ax = bx + 4 - art('minimal-scrollbar-arrow-top').w / 2;
-    html += tex('minimal-scrollbar-arrow-top', ax, by, art('minimal-scrollbar-arrow-top').w, art('minimal-scrollbar-arrow-top').h);
-    html += tex('minimal-scrollbar-arrow-bottom', ax, by + bh - 11, art('minimal-scrollbar-arrow-bottom').w, 11);
-    const ty0 = by + 19, th = bh - 38; // Track TOP -19 / BOTTOM 19
-    html += tex('minimal-scrollbar-track-top', bx, ty0, 8, 8);
-    html += tex('!minimal-scrollbar-track-middle', bx, ty0 + 8, 8, th - 16, { tile: 'y', tileH: 1 });
-    html += tex('minimal-scrollbar-track-bottom', bx, ty0 + th - 8, 8, 8);
-    // Thumb (scrolled to the top): Begin / End at atlas size, Middle between.
-    const tTop = art('minimal-scrollbar-thumb-top').h, tBot = art('minimal-scrollbar-thumb-bottom').h;
-    const thumbH = Math.max(23, th * box.h / extent, tTop + tBot);
-    // The 10.0 End piece fades in from transparent over its top, so Middle
-    // (cropped from the top of its tall texture, as OnSizeChanged does) is
-    // laid over it down to the rounded cap.
-    html += tex('minimal-scrollbar-thumb-bottom', bx, ty0 + thumbH - tBot, 8, tBot);
-    html += tex('minimal-scrollbar-thumb-middle', bx, ty0 + tTop, 8, thumbH - tTop - 8,
-      { style: `background-size:8px ${art('minimal-scrollbar-thumb-middle').h}px;background-position:0 0` });
-    html += tex('minimal-scrollbar-thumb-top', bx, ty0, 8, tTop);
+    // TOPLEFT scrollBox.TOPRIGHT +6,-2 / BOTTOMLEFT +6,+2
+    html += minimalScrollBar(box.x + box.w + 6, box.y + 2, box.h - 4, box.h, extent);
   }
 
   // Empty state: GameFontNormalLarge CENTER (0, 18) of the inset; body
@@ -309,18 +301,55 @@ function renderWindow(state, scene, fx, fy, opts = {}) {
     html += panelButton(b, fx + B.left + i * (B.w + B.gap), fy + H - B.bottom - B.h, B.w, B.h);
   });
 
-  // Nine-slice border sits above the content (frameLevel 500)
-  html += nineSlice(LAYOUT_BUTTONFRAME_NOPORTRAIT, fx, fy, W, H);
-
-  // Title: TitleContainer spans the full width once the portrait is hidden;
-  // TitleText TOP -5 within it (container at -1).
-  html += fontString(win.title || '', fx, fy + 6, { w: W, justify: 'center', color: 'rgb(255,209,0)' });
-
-  // Close button (UIPanelCloseButtonDefaultAnchors: 24x24 at TOPRIGHT +1, 0)
-  html += tex('RedButton-Exit', fx + W + 1 - 24, fy, 24, 24);
-
+  html += frameChrome(win.title, fx, fy, W, H);
   html += '</div>';
   return { html, geom: g };
+}
+
+// ButtonFrameTemplate with HidePortrait: background layers.
+function frameBackground(fx, fy, W, H) {
+  // ButtonFrameBaseTemplate Bg (UI-Background-Rock, BOTTOMRIGHT -2,2) and
+  // TopTileStreaks (TOPRIGHT -2,-21). HidePortrait puts their left edge at x 7;
+  // they start at x 2 here so the rock runs under the (shifted) left rail
+  // instead of leaving a sliver of backdrop beside it.
+  const BGX = 2;
+  return tex('UI-Background-Rock', fx + BGX, fy + 21, W - 2 - BGX, H - 23, { tile: 'xy', tileW: 512, tileH: 512 }) +
+    tex('_UI-Frame-TopTileStreaks', fx + BGX, fy + 21, W - 2 - BGX, art('_UI-Frame-TopTileStreaks').h, { tile: 'x' });
+}
+
+// ButtonFrameTemplate with HidePortrait: border, title and close button.
+function frameChrome(title, fx, fy, W, H) {
+  // Nine-slice border sits above the content (frameLevel 500)
+  let html = nineSlice(LAYOUT_BUTTONFRAME_NOPORTRAIT, fx, fy, W, H);
+  // Title: TitleContainer spans the full width once the portrait is hidden;
+  // TitleText TOP -5 within it (container at -1).
+  html += fontString(title || '', fx, fy + 6, { w: W, justify: 'center', color: 'rgb(255,209,0)', ellipsis: true });
+  // Close button (UIPanelCloseButtonDefaultAnchors: 24x24 at TOPRIGHT +1, 0)
+  html += tex('RedButton-Exit', fx + W + 1 - 24, fy, 24, 24);
+  return html;
+}
+
+// MinimalScrollBar, scrolled to the top. x, y, h: the bar's frame (8 wide).
+function minimalScrollBar(bx, by, bh, visible, extent) {
+  let html = '';
+  const ax = bx + 4 - art('minimal-scrollbar-arrow-top').w / 2;
+  html += tex('minimal-scrollbar-arrow-top', ax, by, art('minimal-scrollbar-arrow-top').w, art('minimal-scrollbar-arrow-top').h);
+  html += tex('minimal-scrollbar-arrow-bottom', ax, by + bh - 11, art('minimal-scrollbar-arrow-bottom').w, 11);
+  const ty0 = by + 19, th = bh - 38; // Track TOP -19 / BOTTOM 19
+  html += tex('minimal-scrollbar-track-top', bx, ty0, 8, 8);
+  html += tex('!minimal-scrollbar-track-middle', bx, ty0 + 8, 8, th - 16, { tile: 'y', tileH: 1 });
+  html += tex('minimal-scrollbar-track-bottom', bx, ty0 + th - 8, 8, 8);
+  // Thumb: Begin / End at atlas size, Middle between.
+  const tTop = art('minimal-scrollbar-thumb-top').h, tBot = art('minimal-scrollbar-thumb-bottom').h;
+  const thumbH = Math.min(th, Math.max(23, th * visible / extent, tTop + tBot));
+  // The 10.0 End piece fades in from transparent over its top, so Middle
+  // (cropped from the top of its tall texture, as OnSizeChanged does) is
+  // laid over it down to the rounded cap.
+  html += tex('minimal-scrollbar-thumb-bottom', bx, ty0 + thumbH - tBot, 8, tBot);
+  html += tex('minimal-scrollbar-thumb-middle', bx, ty0 + tTop, 8, thumbH - tTop - 8,
+    { style: `background-size:8px ${art('minimal-scrollbar-thumb-middle').h}px;background-position:0 0` });
+  html += tex('minimal-scrollbar-thumb-top', bx, ty0, 8, tTop);
+  return html;
 }
 
 // ---------------------------------------------------------------------------
@@ -501,10 +530,62 @@ function renderChat(chat, x, y) {
 }
 
 // ---------------------------------------------------------------------------
+// /cq report window (UI/ReportFrame.lua)
+// ---------------------------------------------------------------------------
+
+// measured.reportExtent: the EditBox text height, measured on a first pass, so
+// the scroll bar can be sized (and hidden when the text fits).
+function renderReport(rep, measured) {
+  const W = rep.width || 520, H = rep.height || 420;
+  const fx = Math.round(800 - W / 2), fy = Math.round(550 - H / 2); // centred on the stage
+  let html = `<div class="ui" id="report">`;
+  html += frameBackground(fx, fy, W, H);
+  // Inset: TOPLEFT 9,-58 / BOTTOMRIGHT -6,6
+  const inset = { x: fx + 9, y: fy + 58, w: W - 15, h: H - 64 };
+  html += tex('UI-Background-Marble', inset.x, inset.y, inset.w, inset.h, { tile: 'xy', tileW: 256, tileH: 256 });
+  html += insetBorder(inset.x, inset.y, inset.w, inset.h);
+  // Hint: GameFontHighlight, TOPLEFT 14,-32, RIGHT -14, wraps.
+  html += fontString(rep.hint || '', fx + 14, fy + 32, { w: W - 28, color: '#fff', style: 'white-space:pre-wrap;line-height:13px' });
+
+  // InputScrollFrameTemplate at TOPLEFT 10,-10 / BOTTOMRIGHT -26,10 of the inset.
+  const sf = { x: inset.x + 10, y: inset.y + 10, w: inset.w - 36, h: inset.h - 20 };
+  // Common-Input-Border-*: 8x8 corners at -5,+5 outside the scroll frame,
+  // edges between them, M in the middle.
+  const b = { x: sf.x - 5, y: sf.y - 5, w: sf.w + 10, h: sf.h + 10 };
+  html += tex('Common-Input-Border-M', b.x + 8, b.y + 8, b.w - 16, b.h - 16);
+  html += tex('Common-Input-Border-T', b.x + 8, b.y, b.w - 16, 8);
+  html += tex('Common-Input-Border-B', b.x + 8, b.y + b.h - 8, b.w - 16, 8);
+  html += tex('Common-Input-Border-L', b.x, b.y + 8, 8, b.h - 16);
+  html += tex('Common-Input-Border-R', b.x + b.w - 8, b.y + 8, 8, b.h - 16);
+  html += tex('Common-Input-Border-TL', b.x, b.y, 8, 8);
+  html += tex('Common-Input-Border-TR', b.x + b.w - 8, b.y, 8, 8);
+  html += tex('Common-Input-Border-BL', b.x, b.y + b.h - 8, 8, 8);
+  html += tex('Common-Input-Border-BR', b.x + b.w - 8, b.y + b.h - 8, 8, 8);
+
+  // EditBox (ChatFontNormal), width = scroll frame width - 18 (the template's
+  // InputScrollFrame_OnLoad / the addon's OnShow), scrolled to the top, with all
+  // text highlighted (HighlightText on show).
+  const lines = String(rep.text || '').split('\n');
+  const body = lines.map((ln) => ln.length ? `<span class="sel">${wowText(ln)}</span>` : '').join('\n');
+  html += `<div class="abs" style="left:${px(sf.x)};top:${px(sf.y)};width:${px(sf.w)};height:${px(sf.h)};overflow:hidden">` +
+    `<div class="editbox" id="report-text" style="width:${px(sf.w - 18)}">${body}</div></div>`;
+
+  // ScrollFrameTemplate's MinimalScrollBar: TOPLEFT at TOPRIGHT -10,-1, BOTTOMLEFT
+  // at BOTTOMRIGHT -10,-3; hidden while the text fits.
+  const extent = measured && measured.reportExtent;
+  if (extent && extent > sf.h) {
+    html += minimalScrollBar(sf.x + sf.w - 10, sf.y + 1, sf.h + 2, sf.h, extent);
+  }
+  html += frameChrome(rep.title, fx, fy, W, H);
+  html += '</div>';
+  return html;
+}
+
+// ---------------------------------------------------------------------------
 // Scenes
 // ---------------------------------------------------------------------------
 
-function sceneHTML(id, state, scene) {
+function sceneHTML(id, state, scene, measured = {}) {
   let html = '';
   const fx = ORIGIN.x, fy = ORIGIN.y;
   if (scene.window) {
@@ -548,6 +629,8 @@ function sceneHTML(id, state, scene) {
     }
   } else if (scene.chat) {
     html += renderChat(scene.chat, fx - 60, fy);
+  } else if (scene.report) {
+    html += renderReport(scene.report, measured);
   }
   const fontsCss = 'file://' + path.join(HERE, 'style.css').split(path.sep).join('/');
   return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(id)}</title>` +
@@ -628,13 +711,23 @@ async function main() {
   for (const id of ids) {
     const scene = state.scenes[id];
     const file = path.join(PAGES_DIR, id + '.html');
-    fs.writeFileSync(file, sceneHTML(id, state, scene));
-    await page.goto('file://' + file);
-    await page.evaluate(async () => {
-      await document.fonts.ready;
-      await Promise.all([document.fonts.load('12px Marcellus'), document.fonts.load('12px Lustria', '0123456789'),
-        document.fonts.load('14px "Archivo Narrow"')]);
+    const load = async (measured) => {
+      fs.writeFileSync(file, sceneHTML(id, state, scene, measured));
+      await page.goto('file://' + file);
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        await Promise.all([document.fonts.load('12px Marcellus'), document.fonts.load('12px Lustria', '0123456789'),
+          document.fonts.load('14px "Archivo Narrow"')]);
+      });
+    };
+    await load({});
+    // Text whose height decides a scroll bar (the report's EditBox): measure it
+    // with the real fonts, then build the page again with the bar.
+    const reportExtent = await page.evaluate(() => {
+      const el = document.getElementById('report-text');
+      return el ? el.getBoundingClientRect().height : null;
     });
+    if (reportExtent) await load({ reportExtent });
     await page.evaluate((P) => {
       window.__TT_FRAME__ = function (w, h) {
         const d = (k, x, y, ww, hh, rep) => `<div style="position:absolute;left:${x}px;top:${y}px;width:${ww}px;height:${hh}px;` +

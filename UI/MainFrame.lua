@@ -309,9 +309,10 @@ local function create()
     emptyBody:SetJustifyH("CENTER")
 
     -- Footer buttons
-    local bw = (WIDTH - 6 - 8 - 2 * 4) / 3
+    -- Three buttons spanning the inset's width, so their edges line up with it.
+    local bw = (WIDTH - INSET_LEFT - INSET_RIGHT - 2 * 4) / 3
     frame.StartButton = makeButton(L.START, nil, function() Nav:Toggle() end)
-    frame.StartButton:SetPoint("BOTTOMLEFT", 6, 5)
+    frame.StartButton:SetPoint("BOTTOMLEFT", INSET_LEFT, 5)
     frame.StartButton:SetWidth(bw)
     frame.SkipButton = makeButton(L.SKIP, L.SKIP_TIP, function() Nav:Skip() end)
     frame.SkipButton:SetPoint("LEFT", frame.StartButton, "RIGHT", 4, 0)
@@ -351,8 +352,9 @@ local function statusText()
     if s == "noprovider" then return "|cffff4040" .. L.STATUS_NO_PROVIDER .. "|r" end
     if s == "skipped" then return "|cffff8040" .. L.STATUS_ALL_SKIPPED .. "|r" end
     if s == "refused" then
+        -- One short line (the status FontString truncates); the full hint is printed in chat.
         local text = L.STATUS_REFUSED:format(Nav.provider and Nav.provider.label or "?")
-        text = text .. " " .. (Nav.refusal and L.STATUS_REFUSED_WHY:format(tostring(Nav.refusal)) or L.STATUS_REFUSED_HINT)
+        if Nav.refusal then text = text .. " " .. L.STATUS_REFUSED_WHY:format(tostring(Nav.refusal)) end
         return "|cffff4040" .. text .. "|r"
     end
     if s == "done" and #Nav.route == 0 then return L.ROUTE_DONE end

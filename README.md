@@ -34,6 +34,15 @@ Guidance providers, picked automatically (or chosen in Settings):
 | <img src="docs/screenshots/window-empty.png" width="412" alt="Empty state: Nothing to turn in, with all buttons disabled"> | <img src="docs/screenshots/window-lost.png" width="412" alt="Status line in orange: guidance was cleared or replaced, press Start to resume"> |
 | The empty state. | Cleared or replaced in Shortest Path Forever: the route is kept and Start resumes it. |
 
+| Only skipped stops left | Route refused |
+|---|---|
+| <img src="docs/screenshots/window-skipped.png" width="407" alt="Window with every stop dimmed and an orange status line: only skipped stops are left, Recalculate brings them back"> | <img src="docs/screenshots/window-refused.png" width="407" alt="Window with a red status line: Shortest Path Forever refused the route"> |
+| Everything left is skipped. The window says so instead of claiming the route is done. Recalculate or Start brings the stops back. | The provider did not accept the route (for example Journeys are switched off in Shortest Path Forever). The chat line explains what to check. |
+
+**Bug report** (`/cq report`)
+
+<img src="docs/screenshots/report.png" width="587" alt="Report window: a selected, copyable text with versions, providers, ready quests with where each location came from, and the planned route">
+
 **Settings** (Options > AddOns > Completionist Q)
 
 <img src="docs/screenshots/settings.png" width="725" alt="Settings panel: waypoint method dropdown, three checkboxes and a window scale slider">
