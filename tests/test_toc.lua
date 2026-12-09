@@ -21,10 +21,11 @@ T.describe("TOC", function()
 
     T.it("lists every addon .lua file", function()
         -- tools/run_tests.py (lupa has no io.popen) passes the files on disk in; real Lua asks `find`.
+        -- Hidden folders are skipped: CI installs Lua into ./.lua, which is not part of the addon.
         local onDisk = rawget(_G, "ADDON_LUA_FILES")
         if not onDisk then
             local ok, p = pcall(io.popen,
-                'find . -name "*.lua" -not -path "./tests/*" -not -path "./tools/*" -not -path "./.git/*" 2>/dev/null')
+                'find . -type f -name "*.lua" -not -path "./.*" -not -path "./tests/*" -not -path "./tools/*" 2>/dev/null')
             if not ok or not p then return end   -- neither is available here: skip
             onDisk = {}
             for line in p:lines() do onDisk[#onDisk + 1] = (line:gsub("^%./", "")) end

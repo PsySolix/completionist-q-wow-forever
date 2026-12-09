@@ -15,7 +15,8 @@ lua = lua51.LuaRuntime()
 # lupa has no io.popen: hand the TOC test the addon's .lua files on disk.
 addon_files = []
 for folder, dirs, files in os.walk("."):
-    dirs[:] = [d for d in dirs if d not in (".git", "tests", "tools", "node_modules")]
+    # Same rule as tests/test_toc.lua: skip hidden folders (.git, CI's .lua install) and dev folders.
+    dirs[:] = [d for d in dirs if not d.startswith(".") and d not in ("tests", "tools", "node_modules")]
     addon_files += [os.path.relpath(os.path.join(folder, f), ".").replace(os.sep, "/") for f in files if f.endswith(".lua")]
 lua.globals().ADDON_LUA_FILES = lua.table_from(sorted(addon_files))
 # os.exit inside lupa would kill the interpreter without a useful status; capture it instead.
