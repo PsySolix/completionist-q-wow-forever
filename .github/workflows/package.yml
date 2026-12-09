@@ -1,0 +1,22 @@
+# Builds the installable zip with the same packager the release uses, but uploads nothing
+# (no CurseForge needed). Run it from the Actions tab and download the artifact.
+name: Package (no upload)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the packager derives the version from tags and history
+      - uses: BigWigsMods/packager@v2
+        with:
+          args: -d         # skip every upload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CompletionistQ
+          path: .release/*.zip
+          if-no-files-found: error

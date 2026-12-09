@@ -1,0 +1,7 @@
+.release/
+__pycache__/
+*.pyc
+.DS_Store
+tools/screenshots/build/
+tools/screenshots/.cache/
+node_modules/

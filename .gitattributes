@@ -1,0 +1,10 @@
+# What `git archive` leaves out of an installable zip (development files only).
+/.github        export-ignore
+/docs           export-ignore
+/tests          export-ignore
+/tools          export-ignore
+/.gitattributes export-ignore
+/.gitignore     export-ignore
+/.luacheckrc    export-ignore
+/.pkgmeta       export-ignore
+/README.md      export-ignore
